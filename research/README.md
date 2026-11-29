@@ -9,7 +9,7 @@ This add-on starts an observational comparison. It does not release v0.7 or chan
 3. Commit and push the patch. In GitHub Actions, run **Update shared predictions** once to check the new step.
 4. Look for **Archive background model comparison**. Outside the pre-release window, it will say it is waiting for the first snapshot. This is expected.
 
-The existing hourly workflow will save both forecasts during the last six hours before release, excluding the final 15 minutes. Nothing needs to stay open. A manual daytime run does not manufacture an earlier forecast.
+The scheduled workflow will save both forecasts during the last twelve hours before release, excluding the final 15 minutes. Nothing needs to stay open. A manual daytime run does not manufacture an earlier forecast.
 
 After the first eligible snapshot, `data/shared/shadow.json` records the first forecast date, a review date 28 days later, both frozen forecasts, and paired scores. Review after four weeks, extending the collection period if runs or settled outcomes are missing. No candidate is automatically promoted. If the first snapshot is October 27, the review date is November 24.
 
@@ -61,3 +61,16 @@ node scripts/research/update-shadow.cjs
 Each new shadow snapshot retains its raw inputs in `data/shared/shadow-inputs/DATE.json.gz`. Eligible snapshots are frozen; incomplete snapshots can improve only before release. Late/corrected actual results may regrade both scores, but cannot rewrite the saved probabilities. Both sides are scored on the same settled dates and tiers.
 
 Tests cover future-data isolation, October 17 exclusion, probability totals and restrictions, agreement with the production sampler, pre-release cutoffs, immutability, missed-run behavior, and outcome corrections.
+
+
+## Continuing after the v0.7 promotion
+
+The original implementation is preserved byte-for-byte under
+scripts/research/frozen-v1. The research adapter loads that copy, and the updater
+hashes its original files using the same paths and order as before. This retains
+the study ID, implementation hash, archived forecasts, and comparison scores.
+Do not edit the frozen files. Future research models require a new study ID.
+
+Public v0.7 forecasts use the candidate, with Monte Carlo sampling. Baseline and
+candidate shadow forecasts continue to use their original exact calculation.
+The public capacity gap exclusions are not retroactively applied to this frozen study.

@@ -1,0 +1,37 @@
+Egg Event Lab — complete v0.7 release
+
+This replaces the earlier model-only v0.7 package and includes every queued item:
+- The reviewed 50/50 frequency/gap prediction model.
+- Unified daily, Double Capacity, and first-hit simulations, optimized for speed.
+- Combined Ultra/Non-Ultra daily chances with tier breakdowns.
+- One decimal place for percentages.
+- Localized calendar labels and Automatic/Sunday/Monday/Saturday week starts.
+- GitHub checks requested every 10 minutes and faster browser polling near release.
+- Freshness status, cache-busting, and retries for stale event-history revisions.
+- The three specified Non-Ultra Double Capacity gap exclusions.
+- October 17 excluded from modeling/scoring; raw event records preserved.
+- Continued original model comparison using its unchanged frozen implementation.
+
+Install with GitHub Desktop:
+1. Fetch origin and Pull origin before copying files.
+2. Extract this ZIP into the root of your existing repository, merging folders
+   and replacing included files. Do not add an enclosing folder.
+3. Commit as 'Release complete v0.7' and Push origin.
+4. Manually run 'Update shared predictions' in GitHub Actions.
+5. Verify both update steps succeeded and the Netlify site displays v0.7.
+
+No .git or data/shared files are included. Preserve those folders in your repo;
+they contain Git history and the shared event/forecast archives. This is an update
+for your existing repository, not an empty-repository initialization package.
+Existing frozen forecasts keep their original version and probabilities. Newly
+saved eligible forecasts use v0.7. The 12-hour saving window and 15-minute cutoff
+remain, and accuracy still waits for one hour of stable source results.
+
+Combined probabilities mean 'on this day', not 'by this day'. First-hit cards
+measure the next occurrence; daily probabilities allow earlier occurrences.
+Scheduled GitHub runs and upstream events can still be delayed.
+
+Validation: 63 tests passed using:
+node --test tests/*.test.js tests/*.test.cjs
+
+Built against repository commit: 4c26846f4cc59d9d8823c40f54eb0ae4f034de54

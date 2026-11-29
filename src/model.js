@@ -340,6 +340,30 @@
     return pairs.at(-1);
   }
 
+  // The reviewed candidate blends normalized gap hazards with event frequency
+  // over the preceding 180 days. Count one prior observation per eligible event.
+  // Scoped stores ensure no future real outcomes enter a forecast.
+  const frequencyCache = new Map();
+  function blendPoolWeights(ids, probabilities, hardBlocked, date) {
+    const eligible = ids.filter(id => !hardBlocked[id]);
+    if (!eligible.length) return;
+    const frequency = {};
+    for (const id of eligible) {
+      const key = id + '|' + date;
+      if (!frequencyCache.has(key)) {
+        frequencyCache.set(key, 1 + store.modelDates(id)
+          .filter(day => day < date && diffDays(day, date) <= 180).length);
+      }
+      frequency[id] = frequencyCache.get(key);
+    }
+    const gapTotal = eligible.reduce((sum, id) => sum + probabilities[id], 0);
+    const frequencyTotal = eligible.reduce((sum, id) => sum + frequency[id], 0);
+    for (const id of eligible) {
+      const gapShare = gapTotal ? probabilities[id] / gapTotal : 1 / eligible.length;
+      probabilities[id] = 0.5 * gapShare + 0.5 * frequency[id] / frequencyTotal;
+    }
+  }
+
   function sampleActiveEvents(date, activeOrder, last, statCache, random) {
     const probabilities = {};
     const hardBlocked = {};
@@ -355,6 +379,9 @@
       if (guaranteedSet.has(id)) continue;
       if (random() < probability) triggered.push(id);
     }
+
+    blendPoolWeights(nonUltraCandidates, probabilities, hardBlocked, date);
+    blendPoolWeights(ultraCandidates, probabilities, hardBlocked, date);
 
     let guaranteedNonUltra = null;
     let guaranteedUltra = null;
@@ -392,6 +419,7 @@
   function invalidateNextHitCache() {
     nextHitCacheKey = null;
     nextHitCacheValue = null;
+    frequencyCache.clear();
     ultraCadenceCache.clear();
     allowedWeekdayCache.clear();
     forecastCache.clear();
@@ -414,225 +442,118 @@
     return mulberry32(hashString(`${baseSeed}|run:${run}`));
   }
 
-  function* simulateFirstHitPoolSteps(startDate, dateList, activeOrder, targetOrder, seedLabel, runs = NEXT_HIT_RUNS) {
-    const firstDate = addDays(startDate, 1);
-    const confirmed = store.getConfirmedDays();
-    const counts = Object.fromEntries(targetOrder.map(id => [id, new Map()]));
-    const hitTotals = Object.fromEntries(targetOrder.map(id => [id, 0]));
-    const state = store.getState();
-    const baseSeed = hashString(`${seedLabel}|${simulationFingerprint(startDate)}`);
-
-    const statCache = {};
-    const initialLast = {};
-    activeOrder.forEach(id => {
-      statCache[id] = buildStatCache(id, firstDate);
-      initialLast[id] = store.lastEventBefore(id, firstDate) || store.modelDates(id).filter(date => date < firstDate).at(-1) || null;
-    });
-
-    for (let run = 0; run < runs; run += 1) {
-      if (run % 8 === 0) yield;
-      const random = simulationRunRandom(baseSeed, run);
-      const last = { ...initialLast };
-      const firstSeen = new Set();
-
-      for (const date of dateList) {
-        if (date.endsWith('-01')) yield;
-        if (isAnniversaryDate(date)) continue;
-
-        let active = [];
-        if (confirmed[date]) {
-          active = confirmed[date].filter(id => activeOrder.includes(id));
-        } else {
-          active = sampleActiveEvents(date, activeOrder, last, statCache, random).active;
+  // Shared paths supply daily probabilities, first hits, and family unions.
+  // Precompute date rules and gap hazards outside the Monte Carlo loop.
+  function* simulateBundleSteps(startDate, days = 7, nextDays = 0) {
+    days = clamp(Math.round(Number(days) || 1), 1, 400);
+    nextDays = clamp(Math.round(Number(nextDays) || 0), 0, 400);
+    const horizon=Math.max(days,nextDays),ids=MODEL_ORDER,count=ids.length;
+    const indexOf=id=>ids.indexOf(id);
+    const families=[...new Set(ids.map(id=>EVENTS[id].family))];
+    const familyIndex=ids.map(id=>families.indexOf(EVENTS[id].family));
+    const dates=Array.from({length:horizon},(_,i)=>addDays(startDate,i+1));
+    const stats=ids.map(id=>buildStatCache(id,dates[0]));
+    const history=ids.map(id=>store.modelDates(id).filter(d=>d<=startDate));
+    const initialLast=history.map(ds=>ds.at(-1)||null);
+    const confirmed=store.getConfirmedDays(),targets=ORDER.map(indexOf),prepared=[];
+    for(let day=0;day<horizon;day++) {
+      if(day%8===0)yield;
+      const date=dates[day],n=nonUltraCandidatesForDate(date).map(indexOf),u=ultraCandidatesForDate(date).map(indexOf);
+      const pool=new Set([...n,...u]);
+      const hazards=ids.map((id,i)=>{
+        const values=new Float64Array(day+1);
+        if(!allowedWeekday(id,date)||isAnniversaryDate(date))return values;
+        for(let previous=0;previous<=day;previous++) {
+          const gap=previous?day-previous+1:initialLast[i]?diffDays(initialLast[i],date):null;
+          values[previous]=gap!==null&&gap<(EVENTS[id].minGap||0)?0:smoothedHazard(id,gap,stats[i]);
         }
-
-        for (const id of active) {
-          if (counts[id] && !firstSeen.has(id)) {
-            firstSeen.add(id);
-            counts[id].set(date, (counts[id].get(date) || 0) + 1);
-            hitTotals[id] += 1;
-          }
-          last[id] = date;
-        }
-
-        if (firstSeen.size === targetOrder.length) break;
-      }
-    }
-
-    return Object.fromEntries(targetOrder.map(id => {
-      let bestDate = null;
-      let bestCount = 0;
-      for (const [date, count] of counts[id]) {
-        if (count > bestCount || (count === bestCount && (!bestDate || date < bestDate))) {
-          bestDate = date;
-          bestCount = count;
-        }
-      }
-
-      const last = initialLast[id];
-      return [id, {
-        date: bestDate,
-        probability: bestCount / runs,
-        coverage: hitTotals[id] / runs,
-        gap: bestDate && last ? diffDays(last, bestDate) : null,
-        horizon: dateList.length ? diffDays(startDate, dateList.at(-1)) : 0
-      }];
-    }));
-  }
-
-  function* simulateCapacityFirstHitForecastSteps(startDate, dateList, runs = NEXT_HIT_RUNS) {
-    const firstDate = addDays(startDate, 1);
-    const confirmed = store.getConfirmedDays();
-    const counts = Object.fromEntries(CAPACITY_ORDER.map(id => [id, new Map()]));
-    const hitTotals = Object.fromEntries(CAPACITY_ORDER.map(id => [id, 0]));
-    const state = store.getState();
-    const baseSeed = hashString(`next-capacity|${simulationFingerprint(startDate)}`);
-
-    const statCache = {};
-    const initialLast = {};
-    CAPACITY_ORDER.forEach(id => {
-      statCache[id] = buildStatCache(id, firstDate);
-      initialLast[id] = store.lastEventBefore(id, firstDate) || store.modelDates(id).filter(date => date < firstDate).at(-1) || null;
-    });
-
-    for (let run = 0; run < runs; run += 1) {
-      if (run % 8 === 0) yield;
-      const random = simulationRunRandom(baseSeed, run);
-      const last = { ...initialLast };
-      const firstSeen = new Set();
-
-      for (const date of dateList) {
-        if (date.endsWith('-01')) yield;
-        if (isAnniversaryDate(date)) continue;
-
-        let active = [];
-        if (confirmed[date]) {
-          active = confirmed[date].filter(id => CAPACITY_ORDER.includes(id));
-        } else {
-          const probabilities = {};
-          const triggered = [];
-          for (const id of CAPACITY_ORDER) {
-            const probability = hazardFast(id, date, last[id], statCache[id]);
-            probabilities[id] = probability;
-            if (random() < probability) triggered.push(id);
-          }
-          active = resolveConflicts(triggered, probabilities, random);
-        }
-
-        for (const id of active) {
-          if (!firstSeen.has(id)) {
-            firstSeen.add(id);
-            counts[id].set(date, (counts[id].get(date) || 0) + 1);
-            hitTotals[id] += 1;
-          }
-          last[id] = date;
-        }
-
-        if (firstSeen.size === CAPACITY_ORDER.length) break;
-      }
-    }
-
-    return Object.fromEntries(CAPACITY_ORDER.map(id => {
-      let bestDate = null;
-      let bestCount = 0;
-      for (const [date, count] of counts[id]) {
-        if (count > bestCount || (count === bestCount && (!bestDate || date < bestDate))) {
-          bestDate = date;
-          bestCount = count;
-        }
-      }
-
-      const last = initialLast[id];
-      return [id, {
-        date: bestDate,
-        probability: bestCount / runs,
-        coverage: hitTotals[id] / runs,
-        gap: bestDate && last ? diffDays(last, bestDate) : null,
-        horizon: dateList.length ? diffDays(startDate, dateList.at(-1)) : 0
-      }];
-    }));
-  }
-
-  function* simulateNextHitForecastSteps(startDate, days = NEXT_DATE_HORIZON) {
-    const mainDays = Math.min(days, MAIN_NEXT_DATE_HORIZON);
-    const firstDate = addDays(startDate, 1);
-    const mainDates = Array.from({ length: mainDays }, (_, index) => addDays(firstDate, index));
-    const mainActiveOrder = ORDER.filter(id => EVENTS[id].family !== 'capacity');
-    const mainResults = yield* simulateFirstHitPoolSteps(startDate, mainDates, mainActiveOrder, mainActiveOrder, 'next-main');
-
-    const capacityWeeks = Math.max(1, Math.ceil(days / 7));
-    const capacityDates = capacitySundayDates(startDate, capacityWeeks)
-      .filter(date => diffDays(startDate, date) <= days);
-    const capacityResults = yield* simulateCapacityFirstHitForecastSteps(startDate, capacityDates);
-
-    return { ...mainResults, ...capacityResults };
-  }
-
-  function getNextHitForecast(startDate) {
-    const key = simulationFingerprint(startDate);
-    if (key !== nextHitCacheKey) {
-      nextHitCacheKey = key;
-      nextHitCacheValue = simulateNextHitForecast(startDate);
-    }
-    return nextHitCacheValue;
-  }
-
-  function* simulateForecastSteps(startDate, days = 7) {
-    const cacheKey = `${simulationFingerprint(startDate)}|days:${days}`;
-    if (forecastCache.has(cacheKey)) return forecastCache.get(cacheKey);
-
-    const firstDate = addDays(startDate, 1);
-    const dateList = Array.from({ length: days }, (_, index) => addDays(firstDate, index));
-    const counts = Object.fromEntries(
-      dateList.map(date => [date, Object.fromEntries(MODEL_ORDER.map(id => [id, 0]))])
-    );
-    const confirmed = store.getConfirmedDays();
-    const baseSeed = forecastSeed(startDate);
-
-    const statCache = {};
-    const initialLast = {};
-    MODEL_ORDER.forEach(id => {
-      statCache[id] = buildStatCache(id, firstDate);
-      initialLast[id] = store.lastEventBefore(id, firstDate) || store.modelDates(id).filter(date => date < firstDate).at(-1) || null;
-    });
-
-    for (let run = 0; run < SIM_RUNS; run += 1) {
-      if (run % 8 === 0) yield;
-      const random = simulationRunRandom(baseSeed, run);
-      const last = { ...initialLast };
-
-      for (const date of dateList) {
-        if (date.endsWith('-01')) yield;
-        if (isAnniversaryDate(date)) continue;
-
-        if (confirmed[date]) {
-          for (const id of confirmed[date]) {
-            counts[date][id] += 1;
-            last[id] = date;
-          }
-          continue;
-        }
-
-        const active = sampleActiveEvents(date, MODEL_ORDER, last, statCache, random).active;
-        for (const id of active) {
-          counts[date][id] += 1;
-          last[id] = date;
-        }
-      }
-    }
-
-    const probabilities = {};
-    for (const date of dateList) {
-      probabilities[date] = {};
-      MODEL_ORDER.forEach(id => {
-        probabilities[date][id] = counts[date][id] / SIM_RUNS;
+        return values;
       });
+      const frequency=history.map(ds=>1+ds.filter(d=>diffDays(d,date)<=180).length);
+      prepared.push({n,u,hazards,frequency,optional:ids.map((_,i)=>i).filter(i=>!pool.has(i)),
+        known:confirmed[date]?.map(indexOf).filter(i=>i>=0),skip:isAnniversaryDate(date)});
     }
-    forecastCache.set(cacheKey, probabilities);
-    if (forecastCache.size > 8) forecastCache.delete(forecastCache.keys().next().value);
-    return probabilities;
+    const totals=Array.from({length:days},()=>new Uint32Array(count));
+    const unions=Array.from({length:days},()=>new Uint32Array(families.length));
+    const firstCounts=Array.from({length:horizon},()=>new Uint32Array(count));
+    const seed=forecastSeed(startDate);
+    function blended(pool,p,day) {
+      // Smoothed hazards are positive for every hard-rule eligible choice.
+      const eligible=pool.filter(i=>p[i]>0);let sum=0,freq=0;
+      for(const i of eligible){sum+=p[i];freq+=day.frequency[i];}
+      for(const i of eligible)p[i]=0.5*p[i]/sum+0.5*day.frequency[i]/freq;
+      return eligible;
+    }
+    function choose(pool,p,random,exclude=-1) {
+      let sum=0;for(const i of pool)if(familyIndex[i]!==exclude)sum+=p[i];
+      if(!sum)return -1;
+      let roll=random()*sum;
+      for(const i of pool)if(familyIndex[i]!==exclude){roll-=p[i];if(roll<=0)return i;}
+      return pool.findLast(i=>familyIndex[i]!==exclude)??-1;
+    }
+    for(let run=0;run<SIM_RUNS;run++) {
+      if(run%8===0)yield;
+      const random=simulationRunRandom(seed,run),last=new Uint16Array(count),seen=new Uint8Array(count);
+      let remaining=targets.length;
+      for(let day=0;day<horizon;day++) {
+        if(day>=days&&(!nextDays||!remaining))break;
+        const d=prepared[day];if(d.skip)continue;
+        let active=d.known;
+        if(!active) {
+          const p=d.hazards.map((v,i)=>v[last[i]]),optional=[];
+          for(const i of d.optional)if(random()<p[i])optional.push(i);
+          const n=blended(d.n,p,d),u=blended(d.u,p,d);
+          let ni=-1,ui=-1;
+          if(n.length&&u.length) {
+            let usum=0;const byFamily=new Float64Array(families.length);
+            for(const i of u){usum+=p[i];byFamily[familyIndex[i]]+=p[i];}
+            const nw=n.map(i=>p[i]*(usum-byFamily[familyIndex[i]]));
+            const total=nw.reduce((s,v)=>s+v,0);let roll=random()*total;
+            if(total>0)for(let j=0;j<n.length;j++) {
+              if(roll<nw[j]||j===n.length-1){ni=n[j];break;}roll-=nw[j];
+            }
+            if(ni>=0)ui=choose(u,p,random,familyIndex[ni]);
+          }else{ni=choose(n,p,random);ui=choose(u,p,random);}
+          const guaranteed=[ni,ui].filter(i=>i>=0);
+          const compatible=optional.filter(i=>guaranteed.every(j=>!conflicts(ids[i],ids[j])));
+          const probabilities=Object.fromEntries(compatible.map(i=>[ids[i],p[i]]));
+          active=resolveConflicts(compatible.map(i=>ids[i]),probabilities,random).map(indexOf).concat(guaranteed);
+        }
+        const familySeen=new Set();
+        for(const i of active) {
+          if(day<days){totals[day][i]++;familySeen.add(familyIndex[i]);}
+          if(day<nextDays&&!seen[i]){seen[i]=1;firstCounts[day][i]++;if(targets.includes(i))remaining--;}
+          last[i]=day+1;
+        }
+        if(day<days)for(const family of familySeen)unions[day][family]++;
+      }
+    }
+    const daily={},combined={},nextHits={};
+    for(let day=0;day<days;day++) {
+      daily[dates[day]]=Object.fromEntries(ids.map((id,i)=>[id,totals[day][i]/SIM_RUNS]));
+      combined[dates[day]]=Object.fromEntries(families.map((family,i)=>[family,unions[day][i]/SIM_RUNS]));
+    }
+    for(const i of targets) {
+      let best=-1,bestCount=0,hits=0;
+      for(let day=0;day<nextDays;day++){const value=firstCounts[day][i];hits+=value;if(value>bestCount){best=day;bestCount=value;}}
+      const date=best<0?null:dates[best];
+      nextHits[ids[i]]={date,probability:bestCount/SIM_RUNS,coverage:hits/SIM_RUNS,
+        gap:date&&initialLast[i]?diffDays(initialLast[i],date):null,horizon:nextDays};
+    }
+    return {daily,combined,nextHits};
   }
-
+  function* simulateForecastSteps(startDate,days=7) {
+    return (yield* simulateBundleSteps(startDate,days)).daily;
+  }
+  function* simulateNextHitForecastSteps(startDate,days=NEXT_DATE_HORIZON) {
+    return (yield* simulateBundleSteps(startDate,1,days)).nextHits;
+  }
+  function* simulateCapacityFirstHitForecastSteps(startDate,dateList) {
+    const days=dateList.length?diffDays(startDate,dateList.at(-1)):0;
+    const next=(yield* simulateBundleSteps(startDate,1,days)).nextHits;
+    return Object.fromEntries(CAPACITY_ORDER.map(id=>[id,next[id]]));
+  }
+  function getNextHitForecast(startDate){return simulateNextHitForecast(startDate);}
 
   function calendarPredictionPicks(dateStr, probabilities = {}, threshold = 0.25, options = {}) {
     const minimum = clamp(Number(threshold) || 0, 0, 1);
@@ -686,69 +607,13 @@
     return hashString(`capacity|${simulationFingerprint(startDate)}`);
   }
 
-  function* simulateCapacityForecastSteps(startDate, weeks = 4) {
-    const cacheKey = `${simulationFingerprint(startDate)}|capacity-weeks:${weeks}`;
-    if (capacityForecastCache.has(cacheKey)) return capacityForecastCache.get(cacheKey);
-
-    const dateList = capacitySundayDates(startDate, weeks);
-    const counts = Object.fromEntries(
-      dateList.map(date => [date, Object.fromEntries(CAPACITY_ORDER.map(id => [id, 0]))])
-    );
-    const confirmed = store.getConfirmedDays();
-    const baseSeed = capacityForecastSeed(startDate);
-
-    const statCache = {};
-    const initialLast = {};
-    const firstDate = addDays(startDate, 1);
-    CAPACITY_ORDER.forEach(id => {
-      statCache[id] = buildStatCache(id, firstDate);
-      initialLast[id] = store.lastEventBefore(id, firstDate) || store.modelDates(id).filter(date => date < firstDate).at(-1) || null;
-    });
-
-    for (let run = 0; run < SIM_RUNS; run += 1) {
-      if (run % 8 === 0) yield;
-      const random = simulationRunRandom(baseSeed, run);
-      const last = { ...initialLast };
-
-      for (const date of dateList) {
-        if (date.endsWith('-01')) yield;
-        if (isAnniversaryDate(date)) continue;
-
-        if (confirmed[date]) {
-          for (const id of confirmed[date]) {
-            if (!CAPACITY_ORDER.includes(id)) continue;
-            counts[date][id] += 1;
-            last[id] = date;
-          }
-          continue;
-        }
-
-        const probabilities = {};
-        const triggered = [];
-        for (const id of CAPACITY_ORDER) {
-          const probability = hazardFast(id, date, last[id], statCache[id]);
-          probabilities[id] = probability;
-          if (random() < probability) triggered.push(id);
-        }
-
-        const active = resolveConflicts(triggered, probabilities, random);
-        for (const id of active) {
-          counts[date][id] += 1;
-          last[id] = date;
-        }
-      }
-    }
-
-    const result = Object.fromEntries(dateList.map(date => [
-      date,
-      Object.fromEntries(CAPACITY_ORDER.map(id => [id, counts[date][id] / SIM_RUNS]))
-    ]));
-    capacityForecastCache.set(cacheKey, result);
-    if (capacityForecastCache.size > 8) capacityForecastCache.delete(capacityForecastCache.keys().next().value);
-    return result;
+  function* simulateCapacityForecastSteps(startDate,weeks=4) {
+    const dates=capacitySundayDates(startDate,weeks);
+    const daily=(yield* simulateBundleSteps(startDate,diffDays(startDate,dates.at(-1)))).daily;
+    return Object.fromEntries(dates.map(date=>[date,Object.fromEntries(CAPACITY_ORDER.map(id=>[id,daily[date][id]]))]));
   }
 
-  const steps = { simulateForecast: simulateForecastSteps,
+  const steps = { simulateBundle: simulateBundleSteps, simulateForecast: simulateForecastSteps,
     simulateCapacityForecast: simulateCapacityForecastSteps,
     simulateNextHitForecast: simulateNextHitForecastSteps,
     simulateCapacityFirstHitForecast: simulateCapacityFirstHitForecastSteps };
@@ -773,6 +638,7 @@
 
   return {
     createModel,
+    simulateBundle: (...args) => finish('simulateBundle',args),
     forecastSteps,
 
     allowedWeekday,

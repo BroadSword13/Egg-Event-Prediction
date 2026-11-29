@@ -7,7 +7,7 @@ const CANDIDATE='frequencyBoth50';
 const HOUR=3600000;
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 // Freeze the implementation as well as the settings. A code change needs a new study ID.
-function implementationHash(){return hash(['scripts/research/engine.cjs','src/model.js','src/store.js','src/config.js','src/wasmegg.js','src/utils.js','data/seed-events.js'].map(f=>f+'\n'+fs.readFileSync(path.join(root,f),'utf8')).join('\n'));}
+function implementationHash(){return hash(['scripts/research/engine.cjs','src/model.js','src/store.js','src/config.js','src/wasmegg.js','src/utils.js','data/seed-events.js'].map(f=>f+'\n'+fs.readFileSync(path.join(__dirname,'frozen-v1',f),'utf8')).join('\n'));}
 function update(previous,rows,official,now,finishedAt=()=>now,predictor=null){
  if(!Array.isArray(rows)||!rows.length)throw new Error('Missing shared event history');
  const state=structuredClone(previous||{}),revision=implementationHash();

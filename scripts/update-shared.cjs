@@ -50,7 +50,7 @@ function update(previous, rows, now, predict, finishedAt = () => now) {
       reason: complete ? 'Stable source; expected tiers present' : !records.length ? 'Awaiting source data' : !regular || (expectedUltra && !ultra) ? 'Awaiting expected event tiers' : 'Waiting for source to settle', checkedAt: now.toISOString() };
   }
   const untilRelease = eventInstantForDate(target) - now;
-  // Save in the last six hours, never in the final fifteen minutes or after release.
+  // Save in the last twelve hours, never in the final fifteen minutes or after release.
   if (untilRelease <= 12*HOUR && untilRelease > HOUR/4 && target.slice(5) !== '07-14') {
     const historyComplete = Array.from({length:7},(_,i)=>addDays(today,-i)).every(d=>d.slice(5)==='07-14' || state.outcomes[d]?.status === 'complete');
     const status = historyComplete ? 'eligible' : 'incomplete-history';
@@ -67,7 +67,7 @@ function update(previous, rows, now, predict, finishedAt = () => now) {
     }
   }
   state.schemaVersion = 1;
-  state.updatedAt = now.toISOString(); state.sourceLatest = normalized.latestDate; state.sourceCount = rows.length;
+  state.updatedAt = now.toISOString(); state.sourceLatest = normalized.latestDate; state.sourceCount = rows.length; state.historyHash = hash(rows);
   const eligible = Object.fromEntries(Object.entries(state.predictions).filter(([,v])=>v.status==='eligible'));
   const outcomes = Object.fromEntries(Object.entries(state.outcomes).filter(([,v])=>v.status==='complete').map(([d,v])=>[d,v.ids]));
   state.scores = Object.fromEntries([30,90,180].map(days=>[days,app.accuracy.summarize(days,{archive:eligible,confirmed:outcomes,today})]));
@@ -78,7 +78,7 @@ async function main() {
   const filename = path.join(folder,'official.json');
   fs.mkdirSync(folder,{recursive:true});
   const previous = fs.existsSync(filename) ? JSON.parse(fs.readFileSync(filename,'utf8')) : {schemaVersion:1,predictions:{},observations:{},outcomes:{}};
-  const response = await fetch(app.config.WASMEGG_EVENTS_URL, { signal: AbortSignal.timeout(30000), cache:'no-store' });
+  const response = await fetch(app.config.WASMEGG_EVENTS_URL + '?t=' + Date.now(), { signal: AbortSignal.timeout(30000), cache:'no-store' });
   if (!response.ok) throw new Error(`Source returned HTTP ${response.status}`);
   const rows = await response.json();
   const now = new Date();

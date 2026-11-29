@@ -96,7 +96,7 @@ For all modeled events, the raw hazard is smoothed as `(exactWeight + 3 × prior
 
 Beyond the longest observed gap, the estimate starts from the smoothed hazard at that maximum and increases exponentially toward 1 on a timescale equal to the weighted mean gap. The raw hazard is capped at 0.95. The shared event pools then normalize compatible choices, so these raw weights are not the final displayed percentages. This smoothing is a modeling choice that has not yet been calibrated by a full historical backtest. Ultra events use the same smoothing, with eligible opportunities every two days (every other Sunday for Ultra capacity). Cadence, Sunday restrictions, minimum gaps, and cross-tier conflicts still apply. Saved public forecasts remain unchanged.
 
-The main forecast uses 3,000 deterministic Monte Carlo runs. Each run advances one day at a time, applies eligibility and conflict rules, resets rotations after simulated hits, and records which events occur. The Most Likely Next Date cards use a separate 1,200-run first-hit simulation to keep the interface responsive.
+The main forecast uses 3,000 deterministic Monte Carlo runs. Each run advances one day at a time, applies eligibility and conflict rules, resets rotations after simulated hits, and records which events occur. The Most Likely Next Date cards use a separate 3,000-run first-hit simulation to keep the interface responsive.
 
 </details>
 
@@ -199,7 +199,7 @@ The fallback history is maintained separately in `data/seed-events.js` and is us
 
 ## Versioning
 
-The current release is **v0.6**. Public release numbers are stored in `src/config.js` and `VERSION`. The JSON export schema has its own independent version so application releases do not unnecessarily invalidate saved data.
+The current release is **v0.7**. Public release numbers are stored in `src/config.js` and `VERSION`. The JSON export schema has its own independent version so application releases do not unnecessarily invalidate saved data.
 
 `CHANGELOG.md` records public release changes.
 
@@ -240,22 +240,22 @@ Public predictions, downloaded history, and scores are maintained by GitHub Acti
 3. Confirm that the run succeeds and commits `data/shared/official.json` and `data/shared/events.json`. The next runs build stability observations before forecasts become eligible.
 4. Deploy this app release as usual. If the repository name or default branch differs, update `SOURCE` in `src/shared.js`. This direct raw-GitHub URL requires a public repository; never add a private access token to browser code.
 
-The hourly schedule runs at minute 17 UTC, with manual dispatch also available. GitHub can delay or skip scheduled runs. The script determines the actual Pacific event day when it executes; it cannot backfill a missed pre-release prediction. Scheduled workflows must be on the default branch. GitHub may disable scheduled workflows in inactive public repositories, so check Actions if the app reports stale data. See [GitHub’s schedule documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+The schedule requests runs at minutes 7, 17, 27, 37, 47, and 57 each hour, with manual dispatch also available. GitHub can delay or skip scheduled runs. The script determines the actual Pacific event day when it executes; it cannot backfill a missed pre-release prediction. Scheduled workflows must be on the default branch. GitHub may disable scheduled workflows in inactive public repositories, so check Actions if the app reports stale data. See [GitHub’s schedule documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
 
 #### Forecast capture and delayed source data
 
-- Poll history hourly. Save a forecast during the last six hours before the next 9 AM Pacific release, with a strict fifteen-minute safety margin checked again after calculation. Daylight-saving time is handled by the same Pacific-time helpers as the app.
+- Poll history about every ten minutes. Save a forecast during the last twelve hours before the next 9 AM Pacific release, with a strict fifteen-minute safety margin checked again after calculation. Daylight-saving time is handled by the same Pacific-time helpers as the app.
 - Use default model settings and no personal overrides. Record the timestamp, model version, source code commit, source date, settings, and input hash. The first eligible forecast is frozen. A forecast marked incomplete may be improved only before the cutoff.
 - Keep the exact input history for each saved forecast as a compressed JSON snapshot in `data/shared/inputs`; keep the latest complete downloaded response in `data/shared/events.json`.
 - The source has no authoritative completion flag. Our conservative heuristic requires at least one hour since release, identical day records on checks separated by at least one hour, a recognized regular Non-Ultra event, and a recognized Ultra event when cadence expects one. Missing or partial data remains pending. This cannot prove completeness, particularly for optional Sunday capacity; later corrections are rechecked and regraded. An actual schedule exception that omits an expected tier remains pending and needs investigation rather than being silently scored as a miss.
 - Forecast eligibility requires seven recent input days to pass those checks, excluding Egg Day. Incomplete forecasts can be displayed but never count toward the public score. A source failure or major regression fails the workflow without replacing shared data. There are no invented forecasts for dates before setup.
 - Later corrections change outcomes and scores, never a frozen forecast. Changed days must settle again. Only the public source contributes official outcomes.
 
-The app refreshes shared data every five minutes while open and shows the last update time. Unavailable or stale shared data is labeled; local data is never substituted for the public score. Today’s cards use the public saved probabilities when present, including an incomplete-history label where needed. Without a saved forecast, they show a clearly labeled reconstruction using history through yesterday. Reconstructions are unscored and may change with model settings or history corrections.
+The app refreshes shared data every minute near release and every five minutes otherwise while open and shows the last update time. Unavailable or stale shared data is labeled; local data is never substituted for the public score. Today’s cards use the public saved probabilities when present, including an incomplete-history label where needed. Without a saved forecast, they show a clearly labeled reconstruction using history through yesterday. Reconstructions are unscored and may change with model settings or history corrections.
 
 #### Score definition
 
-The panel offers trailing 30, 90, and 180 calendar days. For each eligible tier/day, the score is `100 × (1 − sum((probability − outcome)²) / 2)`, averaged across scored tier predictions. This normalized multiclass Brier score ranges from 0 to 100; it is not a hit rate. Fixed weekly Non-Ultra events, Egg Day, and correctly predicted Ultra off-days are excluded. Ultra capacity participates in the Ultra pool; independent Non-Ultra Sunday capacity uses its own binary score `100 × (1 − (p − outcome)²)` and is excluded from the overall score. Top-pick and top-three use descending probability, with ties resolved by event order.
+The panel offers trailing 30, 90, and 180 calendar days. For each eligible tier/day, the score is `100 × (1 − sum((probability − outcome)²) / 2)`, averaged across scored tier predictions. This normalized multiclass Brier score ranges from 0 to 100; it is not a hit rate. Fixed weekly Non-Ultra events, Egg Day, and correctly predicted Ultra off-days are excluded. Ultra capacity participates in the Ultra pool; optional Non-Ultra Sunday capacity uses its own binary score `100 × (1 − (p − outcome)²)` and is excluded from the overall score. Top-pick and top-three use descending probability, with ties resolved by event order.
 
 Small samples are preliminary. These are prospective scores of archived predictions, not a historical backtest or a guarantee of probability calibration. Shared archives may span model versions; each snapshot identifies its version and code commit. Resetting browser storage does not remove public history.
 
@@ -268,3 +268,40 @@ Run `node --test tests/*.test.js` for validation. Run `node scripts/update-share
 The browser loads event history from `SHARED_EVENTS_URL` in `src/config.js`, using HTTP revalidation and retaining an offline cache. Only the GitHub workflow contacts Wasmegg. New shared updates trigger a history refresh while the page is open when automatic loading is enabled. A manual **Refresh history** button retrieves GitHub’s copy; it does not force an upstream update. Release ZIPs omit generated `data/shared` files to preserve the repository’s existing archive.
 
 The Record a day form and calendar editing shortcut have been removed from the public interface. Existing saved overrides are preserved for compatibility with older exports.
+
+
+## v0.7
+
+The public model uses the reviewed 50/50 blend of normalized gap weights and
+occurrence counts from the preceding 180 days, with one prior observation per
+eligible event. Hard minimums, cadence, weekdays, and family conflicts still
+apply. Projections use only history through the reference date.
+
+All forecast sections now use the same full simulation and 3,000 deterministic
+paths. Date rules and gap hazards are precomputed to keep the app responsive.
+Next-event cards show first occurrences; daily tables allow earlier hits, so
+these different measures may still differ. Combined daily chances count either
+tier once per simulated day and show both tier probabilities beneath them.
+They are not cumulative probabilities through a date.
+
+Percentages show one decimal; tiny positive probabilities display as <0.1%.
+Calendar date and weekday labels follow the browser locale. Week starts use the
+region automatically or a saved Sunday, Monday, or Saturday override.
+
+Three Non-Ultra capacity intervals are excluded from gap training: April 16–June
+16, 2024; June 16–September 8, 2024; and May 18–July 13, 2025. Each contained a
+mission-duration promotion. Actual event dates remain in history, other long
+gaps still count, and no 42-day maximum is imposed.
+
+October 17, 2026 remains in raw history but is excluded from modeling and scoring.
+Saved forecast probabilities are never rewritten. New forecasts carry version
+0.7. Public scores span versions; the frozen background study keeps comparing
+the original baseline and candidate without changing its historical results.
+
+GitHub requests checks every 10 minutes; scheduled runs and upstream publication
+can be delayed. Browsers poll metadata every minute for three hours after release
+and every five minutes otherwise. Events display as soon as history is available;
+scoring retains the one-hour stability rule. History downloads use cache-busting
+URLs and validate the expected date and SHA-256 revision when browser cryptography
+is available. Stale revisions retry up to three times per sync and on later polls,
+even if metadata has not changed. Failed/older downloads retain good cached history.

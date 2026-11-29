@@ -1,12 +1,12 @@
 (function (root) {
   'use strict';
 
-  const APP_VERSION = '0.6';
+  const APP_VERSION = '0.7';
   const EXPORT_SCHEMA_VERSION = 6;
   const STORAGE_KEY = 'egg-event-lab-v1';
   const DAY = 86400000;
   const SIM_RUNS = 3000;
-  const NEXT_HIT_RUNS = 1200;
+  const NEXT_HIT_RUNS = SIM_RUNS;
   const NEXT_DATE_HORIZON = 400;
   const MAIN_NEXT_DATE_HORIZON = 90;
   const TODAY_SEED = '2026-09-10';
@@ -69,6 +69,7 @@
     forecastEvents: [...CORE_DAILY_ORDER],
     capacityWeeks: 4,
     capacityEvents: [...CAPACITY_ORDER],
+    calendarWeekStart: 'auto',
     calendarShowConfirmed: true,
     calendarShowPredictions: true,
     calendarShowSchedule: true,

@@ -19,13 +19,13 @@ test('all research variants preserve daily slot totals and hard restrictions',()
   for(const ids of [prepared.input.nonUltra,prepared.input.ultra])if(ids.length)assert.ok(Math.abs(ids.reduce((s,i)=>s+p[i],0)-1)<1e-10);
  }
 });
-test('exact baseline agrees with unmodified production sampling within sampling tolerance',()=>{
+test('promoted candidate agrees with production sampling within sampling tolerance',()=>{
  const c=vm.createContext({console,structuredClone});const root=path.join(__dirname,'..');
  for(const f of ['src/config.js','data/seed-events.js','src/utils.js','src/store.js','src/wasmegg.js','src/model.js'])vm.runInContext(fs.readFileSync(path.join(root,f),'utf8'),c);
  const a=c.EggEventLab;const normalized=a.wasmegg.normalizeWasmeggData(raw.filter(r=>!e.EXCLUDED_DATES.includes(a.wasmegg.unixToIsoUTC(r.startTimestamp))),'2026-10-26');
  Object.assign(a.store.getState().remote,normalized,{syncedAt:'test'});
  for(const date of ['2026-10-14','2026-10-18']){
-  const actual=a.model.simulateForecast(a.utils.addDays(date,-1),1)[date],expected=e.predict(raw,date,'baseline');
+  const actual=a.model.simulateForecast(a.utils.addDays(date,-1),1)[date],expected=e.predict(raw,date,'frequencyBoth50');
   for(const id of a.config.MODEL_ORDER)assert.ok(Math.abs(actual[id]-expected[id])<.035,`${date} ${id}: ${actual[id]} vs ${expected[id]}`);
  }
 });

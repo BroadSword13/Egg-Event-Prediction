@@ -31,7 +31,7 @@
     const today = source?.today || app.clock.currentEventDate(), confirmed = source?.confirmed || app.store.getConfirmedDays();
     const results = { nonUltra: [], ultra: [], capacity: [] };
     for (const [date, item] of Object.entries(normalize(source?.archive || app.store.getState().predictionArchive))) {
-      if (date > today || diffDays(date, today) >= days || !Object.hasOwn(confirmed, date) || date.slice(5) === '07-14') continue;
+      if (date > today || diffDays(date, today) >= days || !Object.hasOwn(confirmed, date) || date.slice(5) === '07-14' || date === '2026-10-17') continue;
       const actual = confirmed[date], p = item.probabilities;
       for (const [key, pool] of [['nonUltra', [...NON_ULTRA_MIDWEEK_POOL]], ['ultra', [...ULTRA_MIDWEEK_POOL, 'capacity_pink']]]) {
         if (key === 'nonUltra' && app.model.fixedNonUltraEvent(date)) continue;

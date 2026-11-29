@@ -193,7 +193,7 @@
   }
 
   function modelDates(eventId) {
-    return getAllEventDates(eventId).filter(date => !isAnniversaryDate(date));
+    return getAllEventDates(eventId).filter(date => !isAnniversaryDate(date) && date !== '2026-10-17');
   }
 
   function eventMapForCalendar() {
@@ -235,6 +235,14 @@
       const startDate = dates[index - 1];
       const endDate = dates[index];
       const gap = diffDays(startDate, endDate);
+
+      // These specific intervals contained mission-duration promotions.
+      // Keep the actual event records and all other completed gaps.
+      if(eventId==='capacity_purple' && (
+        (startDate==='2024-04-16' && endDate==='2024-06-16') ||
+        (startDate==='2024-06-16' && endDate==='2024-09-08') ||
+        (startDate==='2025-05-18' && endDate==='2025-07-13')
+      )) continue;
 
       // Since May 4, 2026 the regular Ultra slot follows an every-other-day
       // cadence. Odd same-rotation gaps from that regime are anniversary /

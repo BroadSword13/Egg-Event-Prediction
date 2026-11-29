@@ -22,9 +22,9 @@ function timestamp(dateString) {
   return Date.parse(`${dateString}T12:00:00Z`) / 1000;
 }
 
-test('release is v0.6 and matches VERSION', () => {
-  assert.equal(config.APP_VERSION, '0.6');
-  assert.equal(require('node:fs').readFileSync(path.join(root, 'VERSION'), 'utf8').trim(), '0.6');
+test('release is v0.7 and matches VERSION', () => {
+  assert.equal(config.APP_VERSION, '0.7');
+  assert.equal(require('node:fs').readFileSync(path.join(root, 'VERSION'), 'utf8').trim(), '0.7');
 });
 
 test('date helpers preserve calendar-day arithmetic', () => {
@@ -179,7 +179,7 @@ test('Non-Ultra double capacity can coexist with the regular Sunday Non-Ultra ev
 });
 
 
-test('Non-Ultra capacity next-date card uses the independent Sunday capacity model', () => {
+test('Non-Ultra capacity next-date card uses the shared event simulation', () => {
   model.invalidateNextHitCache();
   const next = model.getNextHitForecast('2026-09-10').capacity_purple;
   assert.equal(next.date, '2026-09-20');

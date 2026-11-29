@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.7 — 2026-11-28
+
+- Switched to the better-performing prediction model and kept the original comparison running.
+- Unified the forecasts, added combined Ultra/Non-Ultra chances, and made calculations faster. Percentages now show one decimal place.
+- Added regional calendar week starts with a manual override.
+- Increased event checks to every 10 minutes, added clearer update status, and fixed retries when GitHub serves stale history.
+- Excluded October 17 and three interrupted Double Capacity gaps from the relevant calculations while keeping the actual records.
+
 ## Background model study — 2026-10-26
 
 - Added a background comparison of the current model and a historical-frequency blend. Both forecasts are saved before release; the website keeps its existing predictions.

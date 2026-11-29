@@ -87,18 +87,29 @@
     };
   }
 
-  async function sync() {
+  let syncing = null;
+  async function performSync({expectedLatest=null,expectedHash=null,revision=null}={}) {
     const state = store.getState();
     try {
-      const response = await fetch(SHARED_EVENTS_URL, {
-        cache: 'no-cache',
-        signal: AbortSignal.timeout(15000),
-        mode: 'cors'
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-      const rows = await response.json();
-      const normalized = normalizeWasmeggData(rows);
+      let normalized,rows,historyHash=null,lastError;
+      for(let attempt=0;attempt<3;attempt++) {
+        try {
+          const response = await fetch(SHARED_EVENTS_URL+'?revision='+encodeURIComponent(revision||Date.now())+'&attempt='+attempt+'&t='+Date.now(), {
+            cache:'no-store',signal:AbortSignal.timeout(15000),mode:'cors'
+          });
+          if(!response.ok)throw new Error('HTTP '+response.status);
+          rows=await response.json();normalized=normalizeWasmeggData(rows);
+          if(root.crypto?.subtle) {
+            const bytes=new TextEncoder().encode(JSON.stringify(rows));
+            historyHash=Array.from(new Uint8Array(await root.crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+          }
+          if(expectedLatest && normalized.latestDate<expectedLatest)throw new Error('Published history is still catching up; retrying automatically.');
+          if(state.remote?.latestDate && normalized.latestDate<state.remote.latestDate)throw new Error('Older history received; keeping the newer cached data.');
+          if(expectedHash && historyHash && historyHash!==expectedHash)throw new Error('History and results are different revisions; retrying automatically.');
+          lastError=null;break;
+        } catch(error){lastError=error;}
+      }
+      if(lastError)throw lastError;
       const seedAudit = auditSeedAgainstRemote(normalized.events);
       if (!seedAudit.ok && typeof console !== 'undefined') {
         console.warn('Bundled fallback seed differs from Wasmegg:', seedAudit.seedOnly);
@@ -107,6 +118,7 @@
         ...state.remote,
         ...normalized,
         syncedAt: new Date().toISOString(),
+        historyHash, sourceRevision: revision,
         lastError: null,
         source: SHARED_EVENTS_URL,
         rangeStart: REMOTE_DATA_START,
@@ -126,6 +138,12 @@
       store.saveState();
       return { ok: false, error: state.remote.lastError };
     }
+  }
+
+  async function sync(options={}) {
+    if(syncing)return syncing;
+    syncing=performSync(options);
+    try{return await syncing;}finally{syncing=null;}
   }
 
   root.EggEventLab.wasmegg = {

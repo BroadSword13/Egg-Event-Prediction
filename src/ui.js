@@ -211,6 +211,8 @@
 
   function renderWasmeggSyncStatus(mode = null) {
     const current = state();
+    const freshness=document.getElementById('eventFreshness');
+    if(freshness)freshness.textContent=root.EggEventLab.shared?.freshness?.()||'Checking for event updates…';
     const badge = document.getElementById('wasmeggSyncBadge');
     const details = document.getElementById('wasmeggSyncDetails');
     const buttons = [
@@ -245,7 +247,7 @@
       const error = current.remote?.lastError
         ? `<br><span class="sync-error-text">Last error: ${escapeHtml(current.remote.lastError)}</span>`
         : '';
-      details.innerHTML = `Source: shared GitHub history (updated hourly from Wasmegg)<br>Imported range: <strong>${fmtDate(REMOTE_DATA_START, { month: 'short', day: 'numeric', year: 'numeric' })} → ${through}</strong><br>Daily rotations: Hab Sale · Vehicle Sale · Generous Drones · Boost Time+ · Generous Gifts · Shell Sale · Mission Fuel Boost<br>Egg Day exclusion: <strong>July 14 ignored by the probability model</strong><br>Last history download: <strong>${synced}</strong>${error}`;
+      details.innerHTML = `Source: shared GitHub history (checked about every 10 minutes from Wasmegg; GitHub may delay runs)<br>Imported range: <strong>${fmtDate(REMOTE_DATA_START, { month: 'short', day: 'numeric', year: 'numeric' })} → ${through}</strong><br>Daily rotations: Hab Sale · Vehicle Sale · Generous Drones · Boost Time+ · Generous Gifts · Shell Sale · Mission Fuel Boost<br>Egg Day exclusion: <strong>July 14 ignored by the probability model</strong><br>Last history download: <strong>${synced}</strong>${error}`;
     }
     renderClockStatus();
   }
@@ -256,7 +258,7 @@
     renderClockStatus();
     observedEventDate = clock.currentEventDate();
     const referenceAdvanced = advanceForecastToCurrentEventDay();
-    const result = await wasmegg.sync();
+    const result = await wasmegg.sync(root.EggEventLab.shared?.historyExpectation?.() || {});
 
     if (result.ok) {
       model.invalidateNextHitCache();
@@ -423,7 +425,7 @@
         return `<div class="likely-card"><div class="name"><span class="dot ${event.color}"></span>${event.short}</div><div class="next-date">No date</div><div class="next-day">within ${horizon} days</div><div class="meta">The current model did not produce a next hit in the look-ahead window.</div></div>`;
       }
 
-      const coverageNote = row.coverage < 0.995 ? ` · ${(row.coverage * 100).toFixed(0)}% hit within window` : '';
+      const coverageNote = row.coverage < 0.995 ? ` · ${pct(row.coverage)} hit within window` : '';
       const view = eventDateView(row.date);
       const zoneNote = view.shifted ? `<div class="meta">${fmtDate(row.date, { month: 'short', day: 'numeric', year: 'numeric' })} Pacific event date</div>` : '';
       return `<div class="likely-card"><div class="name"><span class="dot ${event.color}"></span>${event.short}</div><div class="next-date">${view.text}</div><div class="next-day">${view.weekday} · ${row.gap ?? '—'}d gap</div>${zoneNote}<div class="confidence"><span class="prob ${probabilityClass(row.probability)}">${pct(row.probability)}</span><span class="meta">chance the next hit lands here</span></div><div class="meta">Based on ${NEXT_HIT_RUNS.toLocaleString()} first-hit simulations${coverageNote}</div></div>`;
@@ -457,6 +459,23 @@
   }
 
 
+  function renderCombinedForecast(bundle,start,days) {
+    const table=document.getElementById('combinedForecastTable');
+    if(!table)return;
+    const labels={housing:'Hab Sale',shipping:'Vehicle Sale',drone:'Generous Drones',
+      'boost-duration':'Boost Time',gifts:'Generous Gifts',shells:'Shell Sale',fueling:'Fueling',capacity:'Double Capacity'};
+    const families=[...new Set(MODEL_ORDER.map(id=>EVENTS[id].family))];
+    table.innerHTML='<thead><tr><th>Date</th>'+families.map(f=>'<th>'+escapeHtml(labels[f]||f)+'</th>').join('')+'</tr></thead><tbody>'+
+      Object.keys(bundle.daily).slice(0,days).map(date=>{
+        const view=eventDateView(date,{month:'short',day:'numeric'});
+        return '<tr><td class="date-cell"><strong>'+view.weekday+', '+view.text+'</strong></td>'+families.map(f=>{
+          const members=MODEL_ORDER.filter(id=>EVENTS[id].family===f);
+          const tier=t=>members.filter(id=>EVENTS[id].tier===t).reduce((sum,id)=>sum+bundle.daily[date][id],0);
+          return '<td><strong class="prob">'+pct(bundle.combined[date][f])+'</strong><div class="muted small">Non-Ultra '+pct(tier('non-ultra'))+'<br>Ultra '+pct(tier('ultra'))+'</div></td>';
+        }).join('')+'</tr>';
+      }).join('')+'</tbody>';
+  }
+
   async function renderForecast() {
     const token = forecasts.begin('forecast');
     try {
@@ -480,25 +499,27 @@
     const hasNonUltra = ids.some(id => EVENTS[id].tier === 'non-ultra');
     const densityFactor = hasUltra && hasNonUltra ? 1.5 : hasUltra ? 2.1 : 2.5;
     let forecastHorizon = Math.min(365, Math.max(days, Math.ceil(days * densityFactor) + 7));
-    let probabilities = await forecasts.run('simulateForecast', [start, forecastHorizon], token);
-    if (token.aborted) return;
-    let displaySelection = forecastDisplayDates(probabilities, ids, days);
-    while (displaySelection.dates.length < days && forecastHorizon < 365) {
-      forecastHorizon = Math.min(365, forecastHorizon + Math.max(14, Math.ceil(days / 2)));
-      probabilities = await forecasts.run('simulateForecast', [start, forecastHorizon], token);
-      if (token.aborted) return;
-      displaySelection = forecastDisplayDates(probabilities, ids, days);
-    }
-    const displayDates = displaySelection.dates;
     const capacityWeeksInput = document.getElementById('capacityWeeks');
     const capacityWeeks = clamp(Math.round(Number(capacityWeeksInput?.value || current.ui?.capacityWeeks || 4)), 1, 52);
     if (capacityWeeksInput) capacityWeeksInput.value = capacityWeeks;
     current.ui.capacityWeeks = capacityWeeks;
-    const capacityProbabilities = await forecasts.run('simulateCapacityForecast', [start, capacityWeeks], token);
+    const sundayDates = model.capacitySundayDates(start, capacityWeeks);
+    forecastHorizon = Math.max(forecastHorizon, diffDays(start,sundayDates.at(-1)));
+    let bundle = await forecasts.run('simulateBundle', [start, forecastHorizon, NEXT_DATE_HORIZON], token);
     if (token.aborted) return;
-    const nextHits = await forecasts.run('simulateNextHitForecast', [start], token);
-    if (token.aborted) return;
-    const sundayDates = Object.keys(capacityProbabilities);
+    let probabilities = bundle.daily;
+    let displaySelection = forecastDisplayDates(probabilities, ids, days);
+    while (displaySelection.dates.length < days && forecastHorizon < 365) {
+      forecastHorizon = Math.min(365, forecastHorizon + Math.max(14, Math.ceil(days / 2)));
+      bundle = await forecasts.run('simulateBundle', [start, forecastHorizon, NEXT_DATE_HORIZON], token);
+      if (token.aborted) return;
+      probabilities = bundle.daily;
+      displaySelection = forecastDisplayDates(probabilities, ids, days);
+    }
+    const displayDates = displaySelection.dates;
+    const capacityProbabilities = bundle.daily;
+    const nextHits = bundle.nextHits;
+    renderCombinedForecast(bundle, start, days);
     const sundayCount = document.getElementById('capacitySundayCount');
     if (sundayCount) sundayCount.textContent = `${capacityWeeks} ${capacityWeeks === 1 ? 'Sunday' : 'Sundays'}`;
     const title = document.getElementById('forecastWindowTitle');
@@ -651,7 +672,7 @@
     }
 
     const fixedTile = fixed
-      ? `<article class="today-event-tile ${fixed.color}"><div class="today-event-icon">${fixed.icon}</div><div><div class="today-event-name"><span class="dot ${fixed.color}"></span>${fixed.label}</div><div class="today-event-meta">Non-Ultra · Fixed weekly event · 100% scheduled</div></div></article>`
+      ? `<article class="today-event-tile ${fixed.color}"><div class="today-event-icon">${fixed.icon}</div><div><div class="today-event-name"><span class="dot ${fixed.color}"></span>${fixed.label}</div><div class="today-event-meta">Non-Ultra · Fixed weekly event · 100.0% scheduled</div></div></article>`
       : '';
     const saved = root.EggEventLab.shared.prediction(today);
     let probabilities = saved?.probabilities;
@@ -735,7 +756,10 @@
     if (thresholdInput) thresholdInput.value = minProbability;
 
     const first = new Date(year, month, 1, 12);
-    const startDate = new Date(year, month, 1 - first.getDay(), 12);
+    const weekStart = root.EggEventLab.utils.calendarWeekStart(current.ui.calendarWeekStart);
+    const weekControl=document.getElementById('calendarWeekStart');
+    if(weekControl)weekControl.value=current.ui.calendarWeekStart||'auto';
+    const startDate = new Date(year, month, 1 - (first.getDay()-weekStart+7)%7, 12);
     const endDate = new Date(startDate);
     endDate.setDate(startDate.getDate() + 41);
     const startDisplayIso = isoDate(startDate);
@@ -803,7 +827,7 @@
       note.textContent += ` Regular schedule uses Friday–Monday Pacific event days${shifted ? '; local dates differ — each scheduled entry shows its Pacific date' : ''}. Scheduled entries are inferred, not confirmed history; exceptions may occur.`;
     }
     const grid = document.getElementById('calendarGrid');
-    const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const weekdayNames = Array.from({length:7},(_,i)=>new Date(2026,10,1+(weekStart+i)%7,12).toLocaleDateString(undefined,{weekday:'short'}));
     let html = weekdayNames.map(name => `<div class="calendar-weekday">${name}</div>`).join('');
 
     for (let index = 0; index < 42; index += 1) {
@@ -1003,6 +1027,7 @@
             calendarShowPredictions: object.ui?.calendarShowPredictions !== false,
             calendarShowNonUltra: object.ui?.calendarShowNonUltra !== false,
             calendarShowUltra: object.ui?.calendarShowUltra !== false,
+            calendarWeekStart: ['auto','0','1','6'].includes(object.ui?.calendarWeekStart)?object.ui.calendarWeekStart:'auto',
             calendarMinProbability: clamp(Number(object.ui?.calendarMinProbability ?? DEFAULT_UI.calendarMinProbability), 0, 100)
           },
           remote: {
@@ -1136,6 +1161,10 @@
   }
 
   function bindCalendarControls() {
+    document.getElementById('calendarWeekStart')?.addEventListener('change',event=>{
+      state().ui.calendarWeekStart=['auto','0','1','6'].includes(event.target.value)?event.target.value:'auto';
+      store.saveState();renderCalendar();
+    });
     const bindings = [
       ['calendarShowConfirmed', 'calendarShowConfirmed', 'checked'],
       ['calendarShowPredictions', 'calendarShowPredictions', 'checked'],
@@ -1215,17 +1244,23 @@
     renderAll();
     startEventDayWatcher();
     if (typeof window.location !== 'undefined') {
-      let lastSharedUpdate = null;
+      let lastPoll=0,refreshing=false;
       const refreshShared = async () => {
-        await root.EggEventLab.shared.refresh();
-        const updated = root.EggEventLab.shared.updatedAt();
-        if (lastSharedUpdate && updated !== lastSharedUpdate && state().remote?.autoSync !== false) await syncWasmegg({ silent: true });
-        lastSharedUpdate = updated;
-        renderAccuracy();
-        renderTodayEvents();
+        if(refreshing)return;
+        const now=clock.now(),today=clock.currentEventDate();
+        const age=now-root.EggEventLab.utils.eventInstantForDate(today);
+        const interval=age>=0&&age<3*3600000?60000:5*60000;
+        if(lastPoll && now-lastPoll<interval)return;
+        refreshing=true;lastPoll=+now;
+        try {
+          await root.EggEventLab.shared.refresh();
+          if(root.EggEventLab.shared.needsHistorySync() && state().remote?.autoSync!==false)
+            await syncWasmegg({silent:true});
+          renderAccuracy();renderTodayEvents();renderWasmeggSyncStatus();
+        } finally {refreshing=false;}
       };
       refreshShared();
-      setInterval(refreshShared, 5 * 60 * 1000);
+      setInterval(refreshShared,60000);
     }
     if (state().remote?.autoSync !== false) syncWasmegg({ silent: true });
   }

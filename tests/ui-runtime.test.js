@@ -65,7 +65,8 @@ test('worker, cooperative fallback, cancellation, and rendered date controls', a
   const timer=setInterval(()=>ticks++,5);
   token=app.forecasts.begin('fallback');
   try {
-    assert.deepEqual(await app.forecasts.run('simulateForecast',['2026-09-14',3],token),expected);
+    const longExpected=app.model.simulateForecast('2026-09-14',120);
+    assert.deepEqual(await app.forecasts.run('simulateForecast',['2026-09-14',120],token),longExpected);
     assert.ok(ticks>1,'UI timers should run while computing');
   } finally { clearInterval(timer); app.forecasts.end(token); }
 

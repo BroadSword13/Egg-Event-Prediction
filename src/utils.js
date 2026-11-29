@@ -136,8 +136,22 @@
   }
 
   function pct(value) {
-    if (value < 0.005) return '<1%';
-    return `${Math.round(value * 100)}%`;
+    const number=clamp(Number(value)||0,0,1);
+    const formatter=new Intl.NumberFormat(undefined,{style:'percent',minimumFractionDigits:1,maximumFractionDigits:1});
+    if(number>0 && number<0.0005)return '<'+formatter.format(0.001);
+    return formatter.format(number);
+  }
+  function calendarWeekStart(setting='auto',locale=(root.navigator?.language || Intl.DateTimeFormat().resolvedOptions().locale)) {
+    if(['0','1','6'].includes(String(setting)))return Number(setting);
+    try {
+      const loc=new Intl.Locale(locale);
+      const info=typeof loc.getWeekInfo==='function'?loc.getWeekInfo():loc.weekInfo;
+      if(info)return info.firstDay%7;
+      const region=loc.maximize().region;
+      if(['US','CA','JP','PH','BR','MX','TW'].includes(region))return 0;
+      if(['AE','BH','DZ','EG','IQ','JO','KW','LY','OM','QA','SD','SY'].includes(region))return 6;
+    }catch{}
+    return 1;
   }
 
   function isAnniversaryDate(value) {
@@ -187,6 +201,7 @@
     forecastDisplayDates,
     clamp,
     pct,
+    calendarWeekStart,
     isAnniversaryDate,
     mulberry32,
     hashString,

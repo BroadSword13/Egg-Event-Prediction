@@ -17,7 +17,7 @@
       </div>
     </div>
     <div class="header-actions">
-      <span id="appVersionBadge" class="badge neutral">v0.6</span>
+      <span id="appVersionBadge" class="badge neutral">v0.7</span>
       <span id="dataThroughBadge" class="badge neutral"></span>
       <span id="clockBadge" class="badge neutral">Clock: Pacific</span>
       <span id="wasmeggSyncBadge" class="badge neutral">History: seed data</span>
@@ -37,6 +37,7 @@
 
   <main>
     <div id="predictionStatus" class="prediction-status" role="status" aria-live="polite" hidden></div>
+    <p id="eventFreshness" class="muted small" role="status">Checking for event updates…</p>
     <section id="forecast" class="panel-section active">
       <div class="hero-grid">
         <article class="hero-card">
@@ -116,10 +117,16 @@
       </details>
 
       <details class="collapsible-section" open>
+        <summary class="collapsible-summary"><div><h1>Combined daily chances</h1>
+        <p class="muted">Chance of either tier for each event type on that day, with both tiers shown below. These are daily chances, not cumulative chances by that date.</p></div></summary>
+        <div class="table-wrap"><table id="combinedForecastTable" class="forecast-table sticky-date-column"></table></div>
+      </details>
+
+      <details class="collapsible-section" open>
         <summary class="collapsible-summary">
           <div>
             <h1>Most likely next date</h1>
-            <p class="muted">The single date most likely to be the <strong>next</strong> occurrence of each rotation, using the same rules and conflict model.</p>
+            <p class="muted">The single date most likely to be the <strong>next</strong> occurrence of each rotation, using the same simulated paths as the daily forecast. First-occurrence chances can be lower than daily chances because an earlier hit is possible.</p>
           </div>
           <span class="badge neutral">Looks ahead up to 400 days</span>
         </summary>
@@ -130,7 +137,7 @@
         <summary class="collapsible-summary">
           <div>
             <h1>Mission Capacity Boost forecast</h1>
-            <p class="muted">Mission Capacity Boost is modeled separately. Only Pacific-time Sundays are shown because these events only occur on Sunday.</p>
+            <p class="muted">Uses the same simulation as the daily forecast. Only Pacific-time Sundays are shown because these events only occur on Sunday.</p>
           </div>
         </summary>
 
@@ -198,6 +205,7 @@
         <label class="calendar-toggle"><input id="calendarShowPredictions" type="checkbox" checked /> Predictions</label>
         <label class="calendar-toggle"><input id="calendarShowNonUltra" type="checkbox" checked /> Non-Ultra</label>
         <label class="calendar-toggle"><input id="calendarShowUltra" type="checkbox" checked /> Ultra</label>
+        <label class="calendar-threshold"><span>Week starts</span><select id="calendarWeekStart"><option value="auto">Automatic (region)</option><option value="0">Sunday</option><option value="1">Monday</option><option value="6">Saturday</option></select></label>
         <label class="calendar-threshold"><span>Minimum prediction</span><input id="calendarMinProbability" class="number-input compact" type="number" min="0" max="100" step="5" value="25" /><span>%</span></label>
         <span class="calendar-legend"><span class="legend-chip confirmed"></span> confirmed <span class="legend-chip predicted"></span> predicted</span>
       </div>
@@ -236,7 +244,7 @@
 
         <article class="card">
           <h2>Prediction constraints</h2>
-          <div class="rule-item"><span class="rule-icon">↗</span><div><strong>Soft gap estimates</strong><div class="muted small">Ultra and Non-Ultra rotations use their own gap history. Longer-than-usual waits increase an event’s chance without forcing a deadline. Missing history and unseen gaps retain a chance; weekday, minimum-gap, and same-day conflict rules still apply.</div></div></div>
+          <div class="rule-item"><span class="rule-icon">↗</span><div><strong>Soft gap estimates</strong><div class="muted small">Ultra and Non-Ultra event pools blend gap timing equally with frequency over the past 180 days. Optional Non-Ultra Double Capacity uses its gap history. Longer-than-usual waits increase an event’s chance without forcing a deadline. Missing history and unseen gaps retain a chance; weekday, minimum-gap, and same-day conflict rules still apply.</div></div></div>
           <label class="switch-row"><span><strong>Apply Tue–Thu observed weekday pattern</strong><small>Non-Ultra Hab Sale, Non-Ultra Vehicle Sale, Non-Ultra Generous Drones</small></span><input id="weekdayToggle" type="checkbox" checked /></label>
           <div class="rule-item compact-rule"><span class="rule-icon">↔️</span><div><strong>Ultra every-other-day cadence</strong><div class="muted small">From May 4, 2026 forward, modeled Ultra events are only eligible every other Pacific event day. Ultra Mission Capacity Boost must also land on one of those cadence days while retaining its Sunday-only rule. Same-rotation gaps from this era that do not align to the 2-day cadence are ignored by gap training.</div></div></div>
           <div class="rule-item compact-rule"><span class="rule-icon">🎂</span><div><strong>Ignore July 14 (Egg Day)</strong><div class="muted small">All July 14 events are excluded from gap training, current-gap resets, and event modeling because the anniversary uses special events.</div></div></div>
@@ -271,7 +279,7 @@
         <div class="card-title-row sync-title-row">
           <div>
             <h2>Shared event history</h2>
-            <p class="muted small">Loads the shared GitHub history, updated hourly from Wasmegg by the workflow, covering supported daily and Mission Capacity Boost rotations from Jan 1, 2024 forward. July 14 is excluded from the probability model. Manual overrides remain authoritative for all tracked rotations.</p>
+            <p class="muted small">Loads the shared GitHub history, checked about every 10 minutes from Wasmegg by the workflow (scheduled runs can be delayed), covering supported daily and Mission Capacity Boost rotations from Jan 1, 2024 forward. July 14 is excluded from the probability model. Manual overrides remain authoritative for all tracked rotations.</p>
             <p id="timeZoneDetails" class="muted small"></p>
           </div>
           <button id="syncWasmeggDataBtn" class="button secondary">Refresh history</button>

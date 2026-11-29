@@ -92,9 +92,10 @@ test('browser history loads only the shared GitHub copy and retains cache when o
     global.fetch=async(url,options)=>{requests.push({url,options});return {ok:true,json:async()=>fixture()};};
     const result=await app.wasmegg.sync();
     assert.equal(result.ok,true);
-    assert.equal(requests[0].url,app.config.SHARED_EVENTS_URL);
+    assert.equal(requests[0].url.split('?')[0],app.config.SHARED_EVENTS_URL);
+    assert.ok(requests[0].url.includes('revision='));
     assert.notEqual(requests[0].url,app.config.WASMEGG_EVENTS_URL);
-    assert.equal(requests[0].options.cache,'no-cache');
+    assert.equal(requests[0].options.cache,'no-store');
     const saved=structuredClone(app.store.getState().remote.events);
     global.fetch=async()=>{throw new Error('offline');};
     assert.equal((await app.wasmegg.sync()).ok,false);
