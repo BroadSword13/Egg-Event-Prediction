@@ -2196,14 +2196,14 @@
       "publicForecast": null
     }
   },
-  "updatedAt": "2026-12-08T05:13:12.839Z",
+  "updatedAt": "2026-12-08T16:52:22.286Z",
   "scores": {
     "baseline": {
       "overall": {
-        "count": 28,
-        "score": 55.59406511369811,
+        "count": 29,
+        "score": 55.47762110318888,
         "top": 4,
-        "top3": 18
+        "top3": 19
       },
       "nonUltra": {
         "count": 12,
@@ -2212,18 +2212,18 @@
         "top3": 9
       },
       "ultra": {
-        "count": 16,
-        "score": 55.30985044361585,
+        "count": 17,
+        "score": 55.12792917098731,
         "top": 3,
-        "top3": 9
+        "top3": 10
       }
     },
     "candidate": {
       "overall": {
-        "count": 28,
-        "score": 60.243647404140624,
+        "count": 29,
+        "score": 60.18008712749589,
         "top": 7,
-        "top3": 21
+        "top3": 22
       },
       "nonUltra": {
         "count": 12,
@@ -2232,10 +2232,10 @@
         "top3": 8
       },
       "ultra": {
-        "count": 16,
-        "score": 59.71219558357612,
+        "count": 17,
+        "score": 59.635031101097724,
         "top": 4,
-        "top3": 13
+        "top3": 14
       }
     }
   },
@@ -2274,7 +2274,8 @@
     "2026-11-30",
     "2026-12-04",
     "2026-12-05",
-    "2026-12-06"
+    "2026-12-06",
+    "2026-12-07"
   ],
   "status": "Ready for review; no automatic promotion"
 }
