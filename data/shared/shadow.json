@@ -2305,44 +2305,44 @@
       "publicForecast": null
     }
   },
-  "updatedAt": "2026-12-10T05:43:17.293Z",
+  "updatedAt": "2026-12-10T21:26:47.626Z",
   "scores": {
     "baseline": {
       "overall": {
-        "count": 29,
-        "score": 55.47762110318888,
+        "count": 31,
+        "score": 55.263117406922625,
         "top": 4,
-        "top3": 19
+        "top3": 20
       },
       "nonUltra": {
-        "count": 12,
-        "score": 55.97301800714112,
+        "count": 13,
+        "score": 56.571432604610195,
         "top": 1,
-        "top3": 9
+        "top3": 10
       },
       "ultra": {
-        "count": 17,
-        "score": 55.12792917098731,
+        "count": 18,
+        "score": 54.318223097481614,
         "top": 3,
         "top3": 10
       }
     },
     "candidate": {
       "overall": {
-        "count": 29,
-        "score": 60.18008712749589,
+        "count": 31,
+        "score": 59.98371421689279,
         "top": 7,
-        "top3": 22
+        "top3": 23
       },
       "nonUltra": {
-        "count": 12,
-        "score": 60.95224983155995,
+        "count": 13,
+        "score": 61.5101367956612,
         "top": 3,
-        "top3": 8
+        "top3": 9
       },
       "ultra": {
-        "count": 17,
-        "score": 59.635031101097724,
+        "count": 18,
+        "score": 58.88129791000451,
         "top": 4,
         "top3": 14
       }
@@ -2384,7 +2384,8 @@
     "2026-12-04",
     "2026-12-05",
     "2026-12-06",
-    "2026-12-07"
+    "2026-12-07",
+    "2026-12-09"
   ],
   "status": "Ready for review; no automatic promotion"
 }
