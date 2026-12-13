@@ -2366,9 +2366,72 @@
         "capacity_purple": 0,
         "capacity_pink": 0
       }
+    },
+    "2026-12-13": {
+      "reference": "2026-12-12",
+      "savedAt": "2026-12-13T08:14:40.017Z",
+      "status": "eligible",
+      "inputHash": "079670c7258f6c3cb201292d4cba9d4c490b5d01ba21b34b9cb1220d0ebfb8c9",
+      "sourceLatest": "2026-12-12",
+      "implementationHash": "5e6ccb6e013267f9130d3c76aab489ade93239ed5b19f4a8a112955b8c9e83f4",
+      "commit": "dff160e69c950be9f645a463d8020c4b2cdfc85f",
+      "baseline": {
+        "housing_blue": 0,
+        "housing_pink": 0.10372735797705274,
+        "shipping_blue": 0,
+        "shipping_pink": 0.0033810010899232345,
+        "drone_green": 0,
+        "drone_pink": 0.21777070553802494,
+        "blocker_boost_duration": 0,
+        "blocker_gifts": 0,
+        "blocker_shells": 0,
+        "blocker_fueling": 0,
+        "blocker_ultra_boost_duration": 0.022168398515316004,
+        "blocker_ultra_gifts": 0.37879838669533866,
+        "blocker_ultra_shells": 0.00453531003623384,
+        "blocker_ultra_fueling": 0.1963060949833993,
+        "capacity_purple": 0.009165124136330909,
+        "capacity_pink": 0.07331274516471141
+      },
+      "candidate": {
+        "housing_blue": 0,
+        "housing_pink": 0.154956462493681,
+        "shipping_blue": 0,
+        "shipping_pink": 0.11509256240063172,
+        "drone_green": 0,
+        "drone_pink": 0.20166885792365163,
+        "blocker_boost_duration": 0,
+        "blocker_gifts": 0,
+        "blocker_shells": 0,
+        "blocker_fueling": 0,
+        "blocker_ultra_boost_duration": 0.06263059101023533,
+        "blocker_ultra_gifts": 0.2512548634507621,
+        "blocker_ultra_shells": 0.03835012924492104,
+        "blocker_ultra_fueling": 0.12908088254324604,
+        "capacity_purple": 0.00942570222025993,
+        "capacity_pink": 0.04696565093287117
+      },
+      "publicForecast": {
+        "housing_blue": 0,
+        "housing_pink": 0.14833333333333334,
+        "shipping_blue": 0,
+        "shipping_pink": 0.127,
+        "drone_green": 0,
+        "drone_pink": 0.193,
+        "blocker_boost_duration": 0,
+        "blocker_gifts": 0,
+        "blocker_shells": 0,
+        "blocker_fueling": 0,
+        "blocker_ultra_boost_duration": 0.060333333333333336,
+        "blocker_ultra_gifts": 0.24966666666666668,
+        "blocker_ultra_shells": 0.042,
+        "blocker_ultra_fueling": 0.135,
+        "capacity_purple": 0.009666666666666667,
+        "capacity_pink": 0.04466666666666667
+      }
     }
   },
-  "updatedAt": "2026-12-12T19:46:04.659Z",
+  "updatedAt": "2026-12-13T08:14:39.949Z",
   "scores": {
     "baseline": {
       "overall": {
