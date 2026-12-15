@@ -2492,9 +2492,55 @@
         "capacity_purple": 0,
         "capacity_pink": 0
       }
+    },
+    "2026-12-15": {
+      "reference": "2026-12-14",
+      "savedAt": "2026-12-15T10:56:04.625Z",
+      "status": "incomplete-history",
+      "inputHash": "eb77845579d7531b5e0977ae71c90a540e9074cb421e191da962d053800b883e",
+      "sourceLatest": "2026-12-14",
+      "implementationHash": "5e6ccb6e013267f9130d3c76aab489ade93239ed5b19f4a8a112955b8c9e83f4",
+      "commit": "4f29a112cf1186eacd0d5311328b585db2fe1fb2",
+      "baseline": {
+        "housing_blue": 0.03600737183316599,
+        "housing_pink": 0.16172659925997418,
+        "shipping_blue": 0.38830800242075225,
+        "shipping_pink": 0.03799355357423832,
+        "drone_green": 0,
+        "drone_pink": 0.3094156406993077,
+        "blocker_boost_duration": 0.32223961850793426,
+        "blocker_gifts": 0.2279894022846792,
+        "blocker_shells": 0.015251192082402009,
+        "blocker_fueling": 0.010204412871066229,
+        "blocker_ultra_boost_duration": 0.0017308930812093058,
+        "blocker_ultra_gifts": 0.2441564593503693,
+        "blocker_ultra_shells": 0.05857913634002211,
+        "blocker_ultra_fueling": 0.18639771769487903,
+        "capacity_purple": 0,
+        "capacity_pink": 0
+      },
+      "candidate": {
+        "housing_blue": 0.14109226745840925,
+        "housing_pink": 0.17812223227126944,
+        "shipping_blue": 0.3098214573900017,
+        "shipping_pink": 0.11412310605737663,
+        "drone_green": 0,
+        "drone_pink": 0.26338919844717557,
+        "blocker_boost_duration": 0.24473263246661905,
+        "blocker_gifts": 0.2059788918432184,
+        "blocker_shells": 0.04294207952980246,
+        "blocker_fueling": 0.05543267131194908,
+        "blocker_ultra_boost_duration": 0.053305608480755516,
+        "blocker_ultra_gifts": 0.1939424358138848,
+        "blocker_ultra_shells": 0.07057616649022357,
+        "blocker_ultra_fueling": 0.12654125243931452,
+        "capacity_purple": 0,
+        "capacity_pink": 0
+      },
+      "publicForecast": null
     }
   },
-  "updatedAt": "2026-12-14T13:21:08.969Z",
+  "updatedAt": "2026-12-15T10:56:04.562Z",
   "scores": {
     "baseline": {
       "overall": {
