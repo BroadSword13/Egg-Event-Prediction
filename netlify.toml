@@ -1,5 +1,8 @@
 [build]
   publish = "."
+  # Shared data is fetched from GitHub at runtime, independently of site deploys.
+  # Compare against the last built commit so pending site changes still deploy.
+  ignore = "git diff --quiet \"$CACHED_COMMIT_REF\" \"$COMMIT_REF\" -- . ':(exclude)data/shared/**'"
 
 [[headers]]
   for = "/*"

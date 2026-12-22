@@ -1,0 +1,43 @@
+Netlify deploy fix for Egg Event Lab v0.7
+December 22, 2026
+
+What changed
+- Automatic history and score commits now include [skip netlify].
+- Netlify also skips builds when only data/shared files changed.
+- App code, styles, settings, and other website changes still trigger a deploy.
+- Event checks, saved predictions, accuracy scoring, and the model are unchanged.
+  The live app already reads shared data directly from GitHub.
+
+Install with GitHub Desktop
+1. Fetch origin and pull the latest changes for Egg-Event-Prediction.
+2. Extract this ZIP and merge its contents into the repository root. Replace
+   netlify.toml and .github/workflows/shared-predictions.yml. Be sure to include
+   the .github folder. Keep the existing .git folder and data/shared files.
+3. Commit with a normal message such as "Skip Netlify deploys for shared data".
+   Do not put [skip netlify] on this installation commit: let the configuration
+   deploy once. Push origin. If the bot has pushed meanwhile, pull and retry;
+   do not force-push.
+4. In GitHub Actions, run "Update shared predictions", or wait for its next run.
+5. Confirm the new data commit ends with [skip netlify]. Verify that shared
+   data still updates and that no new production deploy is published for it.
+
+Expected result
+Routine event-data updates should cause zero production deploys. Installing
+this patch may deploy once; future website changes and explicit manual deploys
+still deploy. Netlify may list a skipped/canceled build when the fallback
+ignore rule is used. Skipping deployments does not stop GitHub Actions.
+
+This patch has not been pushed or applied to your Netlify account for you.
+It cannot refund credits already used. Other credit usage, such as site
+traffic, is unaffected. A separate Netlify build hook can bypass the ignore
+rule; investigate that trigger if builds continue after installing the patch.
+
+Validation
+Verified against the current public repository (992102c9) and the live v0.7
+site, which fetches events.json and official.json from raw.githubusercontent.com.
+The configuration was checked with real Git comparisons for data-only,
+website-only, mixed, pending website changes, and missing-base cases.
+
+References
+https://docs.netlify.com/deploy/manage-deploys/manage-deploys-overview/#skip-a-deploy
+https://docs.netlify.com/build/configure-builds/ignore-builds/
