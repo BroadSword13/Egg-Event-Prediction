@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const APP_VERSION = '0.7';
+  const APP_VERSION = '0.7.1';
   const EXPORT_SCHEMA_VERSION = 6;
   const STORAGE_KEY = 'egg-event-lab-v1';
   const DAY = 86400000;
@@ -63,6 +63,7 @@
     weights: { under1: 3, oneToTwo: 2, twoPlus: 0.5 }
   };
   const DEFAULT_UI = {
+    includeUltra: true,
     unifiedDailyEvents: true,
     forecastSelectionVersion: 2,
     forecastDays: 7,

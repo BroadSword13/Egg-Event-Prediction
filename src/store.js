@@ -116,6 +116,7 @@
         ui: {
           ...clone(DEFAULT_UI),
           ...(parsed.ui || {}),
+          includeUltra: parsed.ui?.includeUltra !== false,
           unifiedDailyEvents: true,
           forecastDays: clamp(Number(parsed.ui?.forecastDays || 7), 1, 120),
           forecastSelectionVersion: DEFAULT_UI.forecastSelectionVersion,

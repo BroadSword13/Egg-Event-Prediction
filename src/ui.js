@@ -65,6 +65,30 @@
     return store.getState();
   }
 
+  function includesUltra() {
+    return state().ui?.includeUltra !== false;
+  }
+
+  // This is a personal view preference. Keep both tiers in the model/history:
+  // subscription status does not change which events the game releases.
+  function visibleEventIds(ids) {
+    return ids.filter(id => includesUltra() || EVENTS[id].tier !== 'ultra');
+  }
+
+  function syncViewPreferences() {
+    const includeUltra = includesUltra();
+    const toggle = document.getElementById('includeUltraToggle');
+    if (toggle) toggle.checked = includeUltra;
+    const title = document.getElementById('combinedForecastTitle');
+    if (title) title.textContent = includeUltra ? 'Combined daily chances' : 'Non-Ultra daily chances';
+    const description = document.getElementById('combinedForecastDescription');
+    if (description) description.textContent = includeUltra
+      ? 'Chance of either tier for each event type on that day, with both tiers shown below. These are daily chances, not cumulative chances by that date.'
+      : 'Chance of each Non-Ultra event type on that day. These are daily chances, not cumulative chances by that date.';
+    const tomorrow = document.getElementById('tomorrowEventsDescription');
+    if (tomorrow) tomorrow.textContent = includeUltra ? 'Highest-probability Ultra and Non-Ultra picks.' : 'Highest-probability Non-Ultra picks.';
+  }
+
   function invalidateDataRows() {
     dataRowsCacheKey = null;
     dataRowsCache = [];
@@ -310,30 +334,36 @@
 
   function selectedForecastIds() {
     const saved = Array.isArray(state().ui?.forecastEvents) ? state().ui.forecastEvents : DEFAULT_UI.forecastEvents;
-    return MAIN_ORDER.filter(id => saved.includes(id));
+    const selected = visibleEventIds(MAIN_ORDER).filter(id => saved.includes(id));
+    return selected.length ? selected : visibleEventIds(DEFAULT_UI.forecastEvents);
   }
 
   function selectedCapacityIds() {
     const saved = Array.isArray(state().ui?.capacityEvents) ? state().ui.capacityEvents : CAPACITY_ORDER;
-    return CAPACITY_ORDER.filter(id => saved.includes(id));
+    const selected = visibleEventIds(CAPACITY_ORDER).filter(id => saved.includes(id));
+    return selected.length ? selected : visibleEventIds(CAPACITY_ORDER);
+  }
+
+  function saveEventSelection(key, order, ids, defaults) {
+    const current = state();
+    current.ui ||= store.clone(DEFAULT_UI);
+    const available = visibleEventIds(order);
+    const selected = available.filter(id => ids.includes(id));
+    // Changing the visible selection must not erase hidden Ultra choices.
+    const hidden = (current.ui[key] || defaults).filter(id => order.includes(id) && !available.includes(id));
+    const next = [...hidden, ...(selected.length ? selected : visibleEventIds(defaults))];
+    current.ui[key] = order.filter(id => next.includes(id));
+    store.saveState();
   }
 
   function setForecastSelection(ids) {
-    const current = state();
-    current.ui ||= store.clone(DEFAULT_UI);
-    current.ui.forecastEvents = MAIN_ORDER.filter(id => ids.includes(id));
-    if (!current.ui.forecastEvents.length) current.ui.forecastEvents = [...DEFAULT_UI.forecastEvents];
-    store.saveState();
+    saveEventSelection('forecastEvents', MAIN_ORDER, ids, DEFAULT_UI.forecastEvents);
     renderForecastEventPicker();
     renderForecast();
   }
 
   function setCapacitySelection(ids) {
-    const current = state();
-    current.ui ||= store.clone(DEFAULT_UI);
-    current.ui.capacityEvents = CAPACITY_ORDER.filter(id => ids.includes(id));
-    if (!current.ui.capacityEvents.length) current.ui.capacityEvents = [...CAPACITY_ORDER];
-    store.saveState();
+    saveEventSelection('capacityEvents', CAPACITY_ORDER, ids, CAPACITY_ORDER);
     renderCapacityEventPicker();
     renderForecast();
   }
@@ -344,15 +374,16 @@
     if (!box || !toggle) return;
 
     const selected = selectedForecastIds();
-    toggle.textContent = selected.length === MAIN_ORDER.length ? `Events: All ${MAIN_ORDER.length}` : `Events: ${selected.length} selected`;
+    const available = visibleEventIds(MAIN_ORDER);
+    toggle.textContent = selected.length === available.length ? `Events: All ${available.length}` : `Events: ${selected.length} selected`;
     const quick = [
       ['all', 'All'], ['housing', 'Hab Sale'], ['shipping', 'Vehicle Sale'], ['drone', 'Generous Drones'],
       ['boost-duration', 'Boost Time+'], ['gifts', 'Generous Gifts'], ['shells', 'Shell Sale'], ['fueling', 'Mission Fuel Boost'],
       ['non-ultra', 'Non-Ultra'], ['ultra', 'Ultra']
-    ];
+    ].filter(([key]) => includesUltra() || key !== 'ultra');
 
     box.innerHTML = `<div class="forecast-picker-top"><div><strong>Daily events</strong><div class="muted small">All modeled daily event rotations are available here. Mission Capacity Boost remains separate below because it only occurs on Sundays.</div></div><div class="forecast-quick-select">${quick.map(([key, label]) => `<button class="pill" type="button" data-quick-select="${key}">${label}</button>`).join('')}</div></div>` +
-      `<div class="forecast-event-options">${MAIN_ORDER.map(id => {
+      `<div class="forecast-event-options">${available.map(id => {
         const event = EVENTS[id];
         return `<label class="forecast-event-option"><input type="checkbox" data-forecast-event="${id}" ${selected.includes(id) ? 'checked' : ''}/><span class="dot ${event.color}"></span><span>${event.label}</span></label>`;
       }).join('')}</div>`;
@@ -364,18 +395,15 @@
         toast('Keep at least one event selected');
         return;
       }
-      state().ui.forecastEvents = MAIN_ORDER.filter(id => ids.includes(id));
-      store.saveState();
-      renderForecastEventPicker();
-      renderForecast();
+      setForecastSelection(ids);
     }));
 
     box.querySelectorAll('[data-quick-select]').forEach(button => button.addEventListener('click', () => {
       const key = button.dataset.quickSelect;
       let ids;
-      if (key === 'all') ids = [...MAIN_ORDER];
-      else if (key === 'non-ultra' || key === 'ultra') ids = MAIN_ORDER.filter(id => EVENTS[id].tier === key);
-      else ids = MAIN_ORDER.filter(id => EVENTS[id].family === key);
+      if (key === 'all') ids = [...available];
+      else if (key === 'non-ultra' || key === 'ultra') ids = available.filter(id => EVENTS[id].tier === key);
+      else ids = available.filter(id => EVENTS[id].family === key);
       setForecastSelection(ids);
     }));
   }
@@ -386,9 +414,11 @@
     if (!box || !toggle) return;
 
     const selected = selectedCapacityIds();
+    const available = visibleEventIds(CAPACITY_ORDER);
+    const quick = includesUltra() ? [['all', 'Both'], ['non-ultra', 'Non-Ultra'], ['ultra', 'Ultra']] : [['non-ultra', 'Non-Ultra']];
     toggle.textContent = selected.length === CAPACITY_ORDER.length ? 'Mission Capacity Boost: Both' : `Mission Capacity Boost: ${EVENTS[selected[0]].tier === 'ultra' ? 'Ultra' : 'Non-Ultra'}`;
-    box.innerHTML = `<div class="forecast-picker-top"><div><strong>Mission Capacity Boost events</strong><div class="muted small">Only Pacific-time Sundays are shown.</div></div><div class="forecast-quick-select"><button class="pill" type="button" data-capacity-quick="all">Both</button><button class="pill" type="button" data-capacity-quick="non-ultra">Non-Ultra</button><button class="pill" type="button" data-capacity-quick="ultra">Ultra</button></div></div>` +
-      `<div class="forecast-event-options capacity-options">${CAPACITY_ORDER.map(id => {
+    box.innerHTML = `<div class="forecast-picker-top"><div><strong>Mission Capacity Boost events</strong><div class="muted small">Only Pacific-time Sundays are shown.</div></div><div class="forecast-quick-select">${quick.map(([key,label]) => `<button class="pill" type="button" data-capacity-quick="${key}">${label}</button>`).join('')}</div></div>` +
+      `<div class="forecast-event-options capacity-options">${available.map(id => {
         const event = EVENTS[id];
         return `<label class="forecast-event-option"><input type="checkbox" data-capacity-event="${id}" ${selected.includes(id) ? 'checked' : ''}/><span class="dot ${event.color}"></span><span>${event.label}</span></label>`;
       }).join('')}</div>`;
@@ -400,15 +430,12 @@
         toast('Keep at least one capacity event selected');
         return;
       }
-      state().ui.capacityEvents = CAPACITY_ORDER.filter(id => ids.includes(id));
-      store.saveState();
-      renderCapacityEventPicker();
-      renderForecast();
+      setCapacitySelection(ids);
     }));
 
     box.querySelectorAll('[data-capacity-quick]').forEach(button => button.addEventListener('click', () => {
       const key = button.dataset.capacityQuick;
-      const ids = key === 'all' ? [...CAPACITY_ORDER] : CAPACITY_ORDER.filter(id => EVENTS[id].tier === key);
+      const ids = key === 'all' ? [...available] : available.filter(id => EVENTS[id].tier === key);
       setCapacitySelection(ids);
     }));
   }
@@ -449,13 +476,13 @@
 
   function renderRotationCards(start) {
     const box = document.getElementById('rotationCards');
-    box.innerHTML = MAIN_ORDER.map(id => rotationCard(id, start)).join('');
+    box.innerHTML = visibleEventIds(MAIN_ORDER).map(id => rotationCard(id, start)).join('');
   }
 
   function renderCapacityRotationCards(start) {
     const box = document.getElementById('capacityRotationCards');
     if (!box) return;
-    box.innerHTML = CAPACITY_ORDER.map(id => rotationCard(id, start)).join('');
+    box.innerHTML = visibleEventIds(CAPACITY_ORDER).map(id => rotationCard(id, start)).join('');
   }
 
 
@@ -471,7 +498,9 @@
         return '<tr><td class="date-cell"><strong>'+view.weekday+', '+view.text+'</strong></td>'+families.map(f=>{
           const members=MODEL_ORDER.filter(id=>EVENTS[id].family===f);
           const tier=t=>members.filter(id=>EVENTS[id].tier===t).reduce((sum,id)=>sum+bundle.daily[date][id],0);
-          return '<td><strong class="prob">'+pct(bundle.combined[date][f])+'</strong><div class="muted small">Non-Ultra '+pct(tier('non-ultra'))+'<br>Ultra '+pct(tier('ultra'))+'</div></td>';
+          const probability = includesUltra() ? bundle.combined[date][f] : tier('non-ultra');
+          const breakdown = includesUltra() ? '<div class="muted small">Non-Ultra '+pct(tier('non-ultra'))+'<br>Ultra '+pct(tier('ultra'))+'</div>' : '';
+          return '<td><strong class="prob">'+pct(probability)+'</strong>'+breakdown+'</td>';
         }).join('')+'</tr>';
       }).join('')+'</tbody>';
   }
@@ -620,7 +649,7 @@
       ? { event: EVENTS[ultraBest.id], probability: ultraBest.probability, meta: 'Highest modeled Ultra daily-event chance.' }
       : null;
 
-    const capacityRows = isSunday ? CAPACITY_ORDER.flatMap(id => {
+    const capacityRows = isSunday ? visibleEventIds(CAPACITY_ORDER).flatMap(id => {
       const probability = Number(tomorrowForecast[id] || 0);
       if (!(probability > 0)) return [];
       const tier = EVENTS[id].tier === 'ultra' ? 'Ultra' : 'Non-Ultra';
@@ -632,7 +661,7 @@
 
     box.innerHTML = [
       nonUltraPick ? dayEventTile(nonUltraPick.event, nonUltraPick.probability, 'Non-Ultra', nonUltraPick.meta) : unavailableTomorrowTile('Non-Ultra'),
-      ultraPick ? dayEventTile(ultraPick.event, ultraPick.probability, 'Ultra', ultraPick.meta) : unavailableTomorrowTile('Ultra'),
+      includesUltra() ? (ultraPick ? dayEventTile(ultraPick.event, ultraPick.probability, 'Ultra', ultraPick.meta) : unavailableTomorrowTile('Ultra')) : '',
       capacityTile
     ].join('');
     } catch (error) {
@@ -653,7 +682,7 @@
     const today = clock.currentEventDate();
     const confirmed = store.getConfirmedDays();
     const hasDay = Object.prototype.hasOwnProperty.call(confirmed, today);
-    const ids = hasDay ? (confirmed[today] || []).filter(id => MODEL_ORDER.includes(id)) : [];
+    const ids = hasDay ? visibleEventIds((confirmed[today] || []).filter(id => MODEL_ORDER.includes(id))) : [];
     const fixed = model.fixedNonUltraEvent(today);
     const view = eventDateView(today, { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -667,7 +696,7 @@
     }
 
     if (!ids.length && !fixed) {
-      box.innerHTML = `<article class="today-event-tile empty"><div class="today-event-icon">—</div><div><div class="today-event-name">No modeled events today</div><div class="muted small">No tracked event is recorded for today.</div></div></article>`;
+      box.innerHTML = `<article class="today-event-tile empty"><div class="today-event-icon">—</div><div><div class="today-event-name">No ${includesUltra() ? 'modeled' : 'Non-Ultra'} events today</div><div class="muted small">No tracked ${includesUltra() ? '' : 'Non-Ultra '}event is recorded for today.</div></div></article>`;
       return;
     }
 
@@ -703,8 +732,10 @@
     const days = Number(document.getElementById('accuracyWindow')?.value || 90);
     const summary = root.EggEventLab.shared.summary(days);
     document.getElementById('sharedStatus').textContent = root.EggEventLab.shared.status();
-    document.getElementById('accuracySummary').textContent = `Prediction accuracy · ${summary.overall.count ? summary.overall.score.toFixed(1) + '/100' : 'Awaiting results'}`;
-    box.innerHTML = Object.entries({overall:'Overall',nonUltra:'Non-Ultra',ultra:'Ultra',capacity:'Non-Ultra Double Capacity'}).map(([key,label]) => {
+    const displayed = includesUltra() ? summary.overall : summary.nonUltra;
+    document.getElementById('accuracySummary').textContent = `Prediction accuracy · ${includesUltra() ? '' : 'Non-Ultra · '}${displayed.count ? displayed.score.toFixed(1) + '/100' : 'Awaiting results'}`;
+    const sections = includesUltra() ? {overall:'Overall',nonUltra:'Non-Ultra',ultra:'Ultra',capacity:'Non-Ultra Double Capacity'} : {nonUltra:'Non-Ultra',capacity:'Non-Ultra Double Capacity'};
+    box.innerHTML = Object.entries(sections).map(([key,label]) => {
       const r = summary[key];
       return `<div class="accuracy-result"><strong>${label}: ${r.count ? r.score.toFixed(1) + '/100' : 'Awaiting results'}</strong><div class="muted small">${r.count} scored ${key === 'capacity' ? 'Sundays' : 'tier predictions'}${r.count && key !== 'capacity' ? ` · Top pick ${pct(r.top)} · Top three ${pct(r.top3)}` : ''}</div></div>`;
     }).join('');
@@ -713,13 +744,13 @@
   function renderLatest() {
     const liveHistory = store.createStore(store.clone(state()), clock.currentEventDate());
     const day = liveHistory.latestConfirmedDay();
-    const events = (liveHistory.getConfirmedDays()[day] || []).filter(id => ORDER.includes(id));
+    const events = visibleEventIds((liveHistory.getConfirmedDays()[day] || []).filter(id => ORDER.includes(id)));
 
     const latestView = eventDateView(day);
     document.getElementById('latestConfirmed').textContent = latestView.text;
     let latestText = events.length
       ? events.map(id => EVENTS[id].label).join(' + ')
-      : 'Confirmed: no tracked events';
+      : `Confirmed: no tracked ${includesUltra() ? '' : 'Non-Ultra '}events`;
 
     if (latestView.shifted) latestText += ` · Pacific event date ${day}`;
     document.getElementById('latestConfirmedEvents').textContent = latestText;
@@ -740,7 +771,7 @@
     const showPredictions = current.ui.calendarShowPredictions !== false;
     const showSchedule = current.ui.calendarShowSchedule !== false;
     const showNonUltra = current.ui.calendarShowNonUltra !== false;
-    const showUltra = current.ui.calendarShowUltra !== false;
+    const showUltra = includesUltra() && current.ui.calendarShowUltra !== false;
     const minProbability = clamp(Number(current.ui.calendarMinProbability ?? DEFAULT_UI.calendarMinProbability), 0, 100);
 
     const confirmedToggle = document.getElementById('calendarShowConfirmed');
@@ -752,7 +783,11 @@
     if (confirmedToggle) confirmedToggle.checked = showConfirmed;
     if (predictionsToggle) predictionsToggle.checked = showPredictions;
     if (nonUltraToggle) nonUltraToggle.checked = showNonUltra;
-    if (ultraToggle) ultraToggle.checked = showUltra;
+    if (ultraToggle) {
+      ultraToggle.checked = showUltra;
+      ultraToggle.disabled = !includesUltra();
+      ultraToggle.title = includesUltra() ? '' : 'Turn on Include Ultra events to show Ultra in the calendar.';
+    }
     if (thresholdInput) thresholdInput.value = minProbability;
 
     const first = new Date(year, month, 1, 12);
@@ -819,7 +854,7 @@
       if (!showPredictions) note.textContent = 'Prediction overlay is off.';
       else if (predictionHorizon <= 0) note.textContent = 'This calendar range is at or before the forecast reference date, so no future prediction overlay is available.';
       else if (predictionLimited) note.textContent = 'Prediction overlay is limited to 90 days after the forecast reference date to keep the calendar responsive.';
-      else note.textContent = `Forecast as of ${referenceDate} Pacific: strongest Ultra and Non-Ultra candidates at or above ${minProbability}%. Regular schedule entries are controlled separately.`;
+      else note.textContent = `Forecast as of ${referenceDate} Pacific: strongest ${includesUltra() ? 'Ultra and Non-Ultra' : 'Non-Ultra'} candidates at or above ${minProbability}%. Regular schedule entries are controlled separately.`;
     }
 
     if (note) {
@@ -859,11 +894,11 @@
 
   function renderGapHistory() {
     const select = document.getElementById('gapEventSelect');
-    if (!select.options.length) {
-      select.innerHTML = `<optgroup label="Daily events">${MAIN_ORDER.map(id => `<option value="${id}">${EVENTS[id].label}</option>`).join('')}</optgroup><optgroup label="Mission Capacity Boost">${CAPACITY_ORDER.map(id => `<option value="${id}">${EVENTS[id].label}</option>`).join('')}</optgroup>`;
-    }
-
-    const id = select.value || ORDER[0];
+    const available = visibleEventIds(ORDER);
+    const selected = available.includes(select.value) ? select.value : available[0];
+    select.innerHTML = `<optgroup label="Daily events">${visibleEventIds(MAIN_ORDER).map(id => `<option value="${id}">${EVENTS[id].label}</option>`).join('')}</optgroup><optgroup label="Mission Capacity Boost">${visibleEventIds(CAPACITY_ORDER).map(id => `<option value="${id}">${EVENTS[id].label}</option>`).join('')}</optgroup>`;
+    select.value = selected;
+    const id = selected;
     const stats = store.gapStats(id);
     const gaps = store.historicalGaps(id);
     const counts = stats.reduce((sum, row) => sum + row.count, 0);
@@ -914,12 +949,12 @@
   function renderData({ resetLimit = false } = {}) {
     const current = state();
     if (resetLimit) dataVisibleRows = DATA_PAGE_SIZE;
-    const rows = dataRows();
+    const rows = dataRows().filter(row => includesUltra() || EVENTS[row.id].tier !== 'ultra');
     const visibleRows = rows.slice(0, dataVisibleRows);
 
     document.getElementById('dataStats').innerHTML = [
       ['Event records', rows.length],
-      ['Model event types', MODEL_ORDER.length],
+      ['Visible event types', visibleEventIds(MODEL_ORDER).length],
       ['Local overrides', Object.keys(current.overrides).length],
       ['Latest data', fmtDate(store.latestDataDate(), { month: 'short', day: 'numeric', year: 'numeric' })]
     ].map(([key, value]) => `<article class="hero-card"><div class="eyebrow">${key}</div><div class="big-value">${value}</div></article>`).join('');
@@ -939,6 +974,9 @@
   }
 
   function renderAll() {
+    syncViewPreferences();
+    renderForecastEventPicker();
+    renderCapacityEventPicker();
     const currentDay = clock.currentEventDate();
     const referenceInput = document.getElementById('forecastStart');
     if (!referenceInput.value) { referenceInput.value = currentDay; followCurrentDay = true; }
@@ -1017,6 +1055,7 @@
           ui: {
             ...store.clone(DEFAULT_UI),
             ...(object.ui || {}),
+            includeUltra: object.ui?.includeUltra !== false,
             unifiedDailyEvents: true,
             forecastDays: clamp(Number(object.ui?.forecastDays || 7), 1, 120),
             forecastSelectionVersion: DEFAULT_UI.forecastSelectionVersion,
@@ -1063,6 +1102,7 @@
 
   function syncSettingsUI() {
     const current = state();
+    syncViewPreferences();
     document.getElementById('weekdayToggle').checked = Boolean(current.settings.weekdayPattern);
     document.getElementById('weightUnder1').value = current.settings.weights.under1;
     document.getElementById('weight1to2').value = current.settings.weights.oneToTwo;
@@ -1145,6 +1185,16 @@
   }
 
   function bindSettingsControls() {
+    document.getElementById('includeUltraToggle')?.addEventListener('change', event => {
+      state().ui ||= store.clone(DEFAULT_UI);
+      state().ui.includeUltra = Boolean(event.target.checked);
+      store.saveState();
+      hideTip();
+      // Supersede any calendar render started before the preference changed.
+      const calendarToken = forecasts.begin('calendar');
+      forecasts.end(calendarToken);
+      renderAll();
+    });
     ['weekdayToggle', 'weightUnder1', 'weight1to2', 'weight2plus'].forEach(id => {
       document.getElementById(id).addEventListener('change', () => {
         const current = state();

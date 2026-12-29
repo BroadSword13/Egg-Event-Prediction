@@ -18,8 +18,9 @@ test('promotion preserves the original study hash and all frozen predictions',()
   const previous=JSON.parse(fs.readFileSync(path.join(root,'data/shared/shadow.json')));
   const official=JSON.parse(fs.readFileSync(path.join(root,'data/shared/official.json')));
   assert.equal(study.implementationHash(),previous.implementationHash);
-  // After release and outside the forecast window: regrade without creating forecasts.
-  const updated=study.update(previous,rows,official,new Date('2026-11-28T20:00:00Z'));
+  // Regrade at the archive's own timestamp. The shared archive keeps growing,
+  // so a fixed November date would incorrectly exclude later scored outcomes.
+  const updated=study.update(previous,rows,official,new Date(previous.updatedAt));
   assert.deepEqual(updated.predictions,previous.predictions);
   assert.deepEqual(updated.scores,previous.scores);
 });

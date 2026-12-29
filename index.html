@@ -17,7 +17,7 @@
       </div>
     </div>
     <div class="header-actions">
-      <span id="appVersionBadge" class="badge neutral">v0.7</span>
+      <span id="appVersionBadge" class="badge neutral">v0.7.1</span>
       <span id="dataThroughBadge" class="badge neutral"></span>
       <span id="clockBadge" class="badge neutral">Clock: Pacific</span>
       <span id="wasmeggSyncBadge" class="badge neutral">History: seed data</span>
@@ -36,6 +36,10 @@
   </nav>
 
   <main>
+    <div class="view-preferences" aria-label="Display preferences">
+      <label class="calendar-toggle"><input id="includeUltraToggle" type="checkbox" checked aria-describedby="ultraPreferenceHelp" /> Include Ultra events</label>
+      <span id="ultraPreferenceHelp" class="muted small">Turn off to see only Non-Ultra events. Saved in this browser.</span>
+    </div>
     <div id="predictionStatus" class="prediction-status" role="status" aria-live="polite" hidden></div>
     <p id="eventFreshness" class="muted small" role="status">Checking for event updates…</p>
     <section id="forecast" class="panel-section active">
@@ -87,7 +91,7 @@
           <div class="section-heading today-events-heading">
             <div>
               <h1 id="tomorrowEventsTitle">Tomorrow’s events <span class="live-label">Live</span></h1>
-              <p class="muted">Highest-probability Ultra and Non-Ultra picks.</p>
+              <p id="tomorrowEventsDescription" class="muted">Highest-probability Ultra and Non-Ultra picks.</p>
             </div>
             <span id="tomorrowEventDateBadge" class="badge neutral"></span>
           </div>
@@ -117,8 +121,8 @@
       </details>
 
       <details class="collapsible-section" open>
-        <summary class="collapsible-summary"><div><h1>Combined daily chances</h1>
-        <p class="muted">Chance of either tier for each event type on that day, with both tiers shown below. These are daily chances, not cumulative chances by that date.</p></div></summary>
+        <summary class="collapsible-summary"><div><h1 id="combinedForecastTitle">Combined daily chances</h1>
+        <p id="combinedForecastDescription" class="muted">Chance of either tier for each event type on that day, with both tiers shown below. These are daily chances, not cumulative chances by that date.</p></div></summary>
         <div class="table-wrap"><table id="combinedForecastTable" class="forecast-table sticky-date-column"></table></div>
       </details>
 

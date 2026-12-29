@@ -1,0 +1,36 @@
+Egg Event Lab v0.7.1 — Ultra display preference
+December 29, 2026
+
+Install over your existing v0.7 repository
+1. In GitHub Desktop, fetch and pull the latest repository changes.
+2. Extract this ZIP into the repository root, merging folders and replacing
+   the included files. Keep your existing .git folder and data/shared archive.
+3. Commit and push with a normal message, such as "Add personal Ultra toggle".
+   Do not add [skip netlify] to this code update. Netlify should deploy once.
+4. Open the website and look for Include Ultra events above the main content.
+
+How it works
+- Ultra is enabled by default for new and existing users.
+- Turning it off shows only Non-Ultra events in Today/Tomorrow, forecast
+  tables, next-event cards, capacity forecasts, calendar, history, and status.
+- Combined daily chances becomes Non-Ultra daily chances, using only that
+  tier's probability. Accuracy displays the existing Non-Ultra score and the
+  separate Non-Ultra Double Capacity score.
+- The choice stays in that browser after a reload and is included in exports.
+- Turning Ultra back on restores the user's Ultra event selections.
+- Older exports default to Ultra enabled. Resetting local data also restores it.
+- Model calculations, shared scores, and GitHub history remain unchanged.
+
+This update preserves your existing Netlify deployment-skip configuration.
+It does not change the GitHub update schedule or overwrite generated data.
+This ZIP contains only the changed application files, documentation, and tests;
+it is an update for the existing repository, not a standalone installation.
+
+Verification
+All 67 automated tests pass, including preference persistence, import/export,
+all event displays, retained picker choices, and unchanged model probabilities.
+A stale test timestamp was also corrected so the existing model-study test
+can validate the growing shared archive. No study or production data was edited.
+The remote browser could not reach the local preview for a visual check.
+
+This update has been prepared for you; it has not been pushed or deployed.

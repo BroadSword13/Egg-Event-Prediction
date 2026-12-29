@@ -199,7 +199,7 @@ The fallback history is maintained separately in `data/seed-events.js` and is us
 
 ## Versioning
 
-The current release is **v0.7**. Public release numbers are stored in `src/config.js` and `VERSION`. The JSON export schema has its own independent version so application releases do not unnecessarily invalidate saved data.
+The current release is **v0.7.1**. Public release numbers are stored in `src/config.js` and `VERSION`. The JSON export schema has its own independent version so application releases do not unnecessarily invalidate saved data.
 
 `CHANGELOG.md` records public release changes.
 
@@ -269,6 +269,24 @@ The browser loads event history from `SHARED_EVENTS_URL` in `src/config.js`, usi
 
 The Record a day form and calendar editing shortcut have been removed from the public interface. Existing saved overrides are preserved for compatibility with older exports.
 
+
+## v0.7.1: personal Ultra visibility
+
+**Include Ultra events** is enabled by default above the main content. Turn it
+off to show only Non-Ultra events throughout the prediction displays, calendar,
+gap history, and data table. The combined-chance table becomes Non-Ultra daily
+chances and uses the Non-Ultra probabilities, without adding the Ultra chance.
+Accuracy shows the existing Non-Ultra score and the separate Non-Ultra capacity
+score. The shared public scores and archived forecasts are unchanged.
+
+The preference is saved in this browser's local storage and included in
+exports/imports. Older saved data defaults to Ultra enabled. Resetting local
+data restores that default. Event picker selections for Ultra are preserved
+while hidden, including when a user adjusts their Non-Ultra selections.
+
+This is a display preference, not a model setting. The same full simulation
+still runs both tiers because subscription status does not alter event releases
+or their conflicts. No account, subscription check, or new backend is needed.
 
 ## v0.7
 

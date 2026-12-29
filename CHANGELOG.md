@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.7.1 — 2026-12-29
+
+- Added an Include Ultra events switch, on by default and saved in each browser. Turn it off to see Non-Ultra forecasts, daily chances, calendar entries, history, and accuracy results.
+- Switching Ultra back on restores your previous event selections. Predictions and shared scoring still use the full model.
+
 ## v0.7 — 2026-11-28
 
 - Switched to the better-performing prediction model and kept the original comparison running.
