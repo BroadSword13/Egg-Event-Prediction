@@ -1,6 +1,6 @@
 # Egg Event Lab
 
-**Current release: v0.6**
+**Current release: v0.7.2**
 
 Egg Event Lab is a static browser application for analyzing and forecasting Egg, Inc. event rotations. It combines the public Wasmegg event history with local corrections, empirical gap distributions, recency weighting, and known same-day scheduling constraints.
 
@@ -24,7 +24,7 @@ The project has no build step and no runtime dependencies. It can be hosted dire
 - Conditional gap-hazard modeling
 - Monte Carlo simulation with same-day event conflicts
 - Calendar view with configurable confirmed/predicted overlays, tier filters, and a minimum probability threshold
-- Local event overrides; Record a Day uses the viewer’s local display date while mapping back to the Pacific event date internally
+- Imported local overrides are preserved; the manual Record a Day interface has been removed
 - Lazy-loaded Data table that renders records in 100-row batches
 - Background forecast calculations, visible updating status, and a yielding fallback when Web Workers are unavailable
 - Historical forecasts restricted to data through their selected reference day
@@ -123,7 +123,7 @@ Supported records dated January 1, 2024 or later are mapped as follows:
 
 The Wasmegg `ultra` field determines the Ultra/Non-Ultra classification. Future-dated records are ignored until their event date arrives. Successful syncs are cached in localStorage; if a later sync fails, the cached data remains available.
 
-A local confirmation overrides all tracked event rotations for that date. Record a Day accepts only past or current event days; older imported future entries are retained but excluded from forecasts whose reference day precedes them. Wasmegg remains the default source for every supported event type when no local override exists.
+An imported local confirmation overrides tracked rotations for its date. Older imported future entries are retained but excluded from forecasts whose reference day precedes them. Wasmegg remains the default source for every supported event type when no local override exists.
 
 ## Project layout
 
@@ -169,14 +169,14 @@ Then open `http://localhost:8080`.
 
 The prediction model uses the Egg, Inc. daily event boundary at **9:00 AM America/Los_Angeles**. On startup the app requests its own page and reads the HTTP `Date` header, so the current model day is based on the hosting server clock rather than the visitor's device clock. If the app is opened directly from disk or the server clock cannot be read, it falls back to the browser clock and shows that state in the header.
 
-Forecast and historical event dates are converted automatically to the browser's detected IANA time zone for display. The underlying model, weekday rules, and gap calculations always remain on the Pacific event date. The Record a Day date picker also uses the local display date and maps it back to the matching Pacific event date internally. When the viewer's local calendar date differs from the Pacific event date, the UI shows both dates where useful to avoid ambiguity.
+Forecast and historical event dates are converted automatically to the browser's detected IANA time zone for display. The underlying model, weekday rules, and gap calculations always remain on the Pacific event date. When the viewer's local calendar date differs from the Pacific event date, the UI shows both dates where useful to avoid ambiguity.
 
 ## Tests
 
 The test suite uses Node's built-in test runner and requires no packages:
 
 ```bash
-node --test tests/*.test.js
+node --test tests/*.test.js tests/*.test.cjs
 ```
 
 Tests cover release consistency, date arithmetic, Egg Day exclusion, conflicts, Wasmegg mappings, recency weights, historical data isolation, deterministic forecast horizons, and equivalence of cooperative and synchronous simulations.
@@ -199,7 +199,7 @@ The fallback history is maintained separately in `data/seed-events.js` and is us
 
 ## Versioning
 
-The current release is **v0.7.1**. Public release numbers are stored in `src/config.js` and `VERSION`. The JSON export schema has its own independent version so application releases do not unnecessarily invalidate saved data.
+The current release is **v0.7.2**. Public release numbers are stored in `src/config.js` and `VERSION`. The JSON export schema has its own independent version so application releases do not unnecessarily invalidate saved data.
 
 `CHANGELOG.md` records public release changes.
 
@@ -218,7 +218,7 @@ The reference picker uses the **Pacific event date**, with the day rolling over 
 
 Today’s and Tomorrow’s **Live** panels always describe the current event day and the following day. They are independent of the forecast reference.
 
-Every simulation receives an isolated snapshot containing only history through its reference day. Later Wasmegg events, manual confirmations, and cadence anchors are excluded. Random seeds use that effective history and model settings, not the latest sync timestamp. Thus, adding later events cannot change an earlier forecast. Corrections to earlier history, settings changes, and model updates can still change a historical replay; the app does not archive the exact forecasts originally displayed.
+Every simulation receives an isolated snapshot containing only history through its reference day. Later Wasmegg events, manual confirmations, and cadence anchors are excluded. Random seeds use that effective history and model settings, not the latest sync timestamp. Thus, adding later events cannot change an earlier forecast. Corrections to earlier history, settings changes, and model updates can still change a historical replay; historical replays are distinct from the immutable public pre-release archive.
 
 Future confirmations are not a scenario engine. The app does not condition earlier simulated paths on an event entered in the future. Existing imported future entries remain stored, but do not affect a forecast until its reference date reaches them.
 
@@ -244,11 +244,11 @@ The schedule requests runs at minutes 7, 17, 27, 37, 47, and 57 each hour, with 
 
 #### Forecast capture and delayed source data
 
-- Poll history about every ten minutes. Save a forecast during the last twelve hours before the next 9 AM Pacific release, with a strict fifteen-minute safety margin checked again after calculation. Daylight-saving time is handled by the same Pacific-time helpers as the app.
+- Request regular history checks. Save tomorrow’s forecast as soon as its seven input days have settled, with a strict fifteen-minute safety margin checked again after calculation. Daylight-saving time is handled by the same Pacific-time helpers as the app.
 - Use default model settings and no personal overrides. Record the timestamp, model version, source code commit, source date, settings, and input hash. The first eligible forecast is frozen. A forecast marked incomplete may be improved only before the cutoff.
 - Keep the exact input history for each saved forecast as a compressed JSON snapshot in `data/shared/inputs`; keep the latest complete downloaded response in `data/shared/events.json`.
 - The source has no authoritative completion flag. Our conservative heuristic requires at least one hour since release, identical day records on checks separated by at least one hour, a recognized regular Non-Ultra event, and a recognized Ultra event when cadence expects one. Missing or partial data remains pending. This cannot prove completeness, particularly for optional Sunday capacity; later corrections are rechecked and regraded. An actual schedule exception that omits an expected tier remains pending and needs investigation rather than being silently scored as a miss.
-- Forecast eligibility requires seven recent input days to pass those checks, excluding Egg Day. Incomplete forecasts can be displayed but never count toward the public score. A source failure or major regression fails the workflow without replacing shared data. There are no invented forecasts for dates before setup.
+- Forecast eligibility requires seven recent input days to pass those checks, excluding Egg Day and October 17, 2026. Incomplete forecasts can be displayed but never count toward the public score. A source failure or major regression fails the workflow without replacing shared data. There are no invented forecasts for dates before setup.
 - Later corrections change outcomes and scores, never a frozen forecast. Changed days must settle again. Only the public source contributes official outcomes.
 
 The app refreshes shared data every minute near release and every five minutes otherwise while open and shows the last update time. Unavailable or stale shared data is labeled; local data is never substituted for the public score. Today’s cards use the public saved probabilities when present, including an incomplete-history label where needed. Without a saved forecast, they show a clearly labeled reconstruction using history through yesterday. Reconstructions are unscored and may change with model settings or history corrections.
@@ -263,7 +263,7 @@ Small samples are preliminary. These are prospective scores of archived predicti
 
 Do not overwrite `data/shared` with empty starter files when installing later releases after automation is active. Keep GitHub’s generated history. If a data push conflicts with another commit, the workflow fails safely without force-pushing; the next scheduled run checks out the latest branch and retries. A failure spanning the forecast window leaves that date unscored.
 
-Run `node --test tests/*.test.js` for validation. Run `node scripts/update-shared.cjs` only when intentionally refreshing shared files; it uses the real clock and public source and does not accept a backdated production timestamp.
+Run `node --test tests/*.test.js tests/*.test.cjs` for validation. Run `node scripts/update-shared.cjs` only when intentionally refreshing shared files; it uses the real clock and public source and does not accept a backdated production timestamp.
 
 The browser loads event history from `SHARED_EVENTS_URL` in `src/config.js`, using HTTP revalidation and retaining an offline cache. Only the GitHub workflow contacts Wasmegg. New shared updates trigger a history refresh while the page is open when automatic loading is enabled. A manual **Refresh history** button retrieves GitHub’s copy; it does not force an upstream update. Release ZIPs omit generated `data/shared` files to preserve the repository’s existing archive.
 
@@ -323,3 +323,40 @@ scoring retains the one-hour stability rule. History downloads use cache-busting
 URLs and validate the expected date and SHA-256 revision when browser cryptography
 is available. Stale revisions retry up to three times per sync and on later polls,
 even if metadata has not changed. Failed/older downloads retain good cached history.
+
+
+## v0.7.2: reliable updates and complete forecast collection
+
+Install using `INSTALL-v0.7.2.md`. Existing shared history must be retained. The
+independent scheduler setup in `ops/scheduler/SETUP.md` is a separate, one-time
+step: pushing code to GitHub alone does not activate it. GitHub cron remains a
+fallback and the added capture workflow provides additional attempts. No cron
+provider guarantees exact delivery, but an independent trigger removes the
+sole reliance on GitHub's scheduled-event delivery.
+
+While open, the app checks the direct Wasmegg source at most once every five
+minutes when shared history is delayed, incomplete, or unavailable. Valid live
+history can update today's cards and future forecasts without waiting for a
+GitHub run or a Netlify deploy. Older, truncated, or regressed partial responses
+retain the newer cache. The source and last successful check are labeled.
+Shared accuracy still uses only the GitHub archive; browser fallback results
+never create official forecasts or scores. Turning off automatic loading also
+stops automatic fallback checks.
+
+Forecast capture now starts as soon as the seven input days are settled, rather
+than waiting for the final twelve hours. The first eligible snapshot remains
+frozen. Missing forecasts stay missing; the expanded window only helps future
+captures. Coverage reports completed event days in the selected period,
+excluding Egg Day and October 17. It counts eligible daily archives, not tier
+outcomes, and shows missing/incomplete days separately. Scoring still waits
+for at least one hour after release and an hour of unchanged source records.
+
+The workflow adds a health summary and warning annotations when a forecast is
+missing or the source is late. Its data commits include `[skip netlify]`; the
+existing data-only ignore rule in `netlify.toml` stays in place. Normal app
+changes still deploy.
+
+Production probabilities are unchanged. A separate prospective comparison
+tests 25% frequency / 75% gap weights for Ultra against the current 50/50
+approach. See `research/ULTRA-STUDY-v2.md`. The previous frozen comparison
+continues, and neither study automatically changes the public model.

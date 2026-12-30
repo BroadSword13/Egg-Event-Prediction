@@ -12,6 +12,8 @@
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const value = await response.json();
         if (value.schemaVersion !== 1 || !value.predictions || !value.outcomes) throw new Error('Invalid shared data');
+        if (data?.updatedAt && Date.parse(value.updatedAt) < Date.parse(data.updatedAt))
+          throw new Error('An older shared archive was received');
         data = value; error = null;
       } catch (e) { error = e.message; }
     })();
@@ -32,18 +34,46 @@
   function needsHistorySync() {
     if(!data)return false;
     const remote=app.store.getState().remote;
+    // A live-source fallback may already be ahead of the shared archive.
+    if(remote?.latestDate>data.sourceLatest)return false;
+    if(remote?.source===app.config.WASMEGG_EVENTS_URL)return remote.sourceRevision!==data.updatedAt;
     return !remote?.syncedAt || remote.latestDate<data.sourceLatest ||
       (data.historyHash && remote.historyHash ? remote.historyHash!==data.historyHash : remote.sourceRevision!==data.updatedAt);
   }
+  function needsSourceCheck() {
+    const remote=app.store.getState().remote,today=app.clock.currentEventDate();
+    const delayed=!data || error || data.sourceLatest<today || remote?.latestDate<today ||
+      remote?.checkedEventDate!==today || !remote?.currentDayComplete || remote?.source===app.config.WASMEGG_EVENTS_URL;
+    return Boolean(delayed && (!remote?.sourceAttemptedAt || app.clock.now()-new Date(remote.sourceAttemptedAt)>=5*60000));
+  }
+  function coverage(days=90) {
+    const {addDays}=app.utils,today=app.clock.currentEventDate();
+    const first=Object.keys(data?.predictions||{}).sort()[0];
+    const result={expected:0,eligible:0,missing:0,incomplete:0,awaitingResults:0,from:null,through:addDays(today,-1)};
+    if(!first)return result;
+    result.from=[first,addDays(today,-days)].sort().at(-1);
+    for(let d=result.from;d<today;d=addDays(d,1)) {
+      if(d.endsWith('07-14') || d==='2026-10-17')continue;
+      result.expected++;
+      const p=prediction(d);
+      if(!p)result.missing++;
+      else if(p.status!=='eligible')result.incomplete++;
+      else {result.eligible++;if(data.outcomes?.[d]?.status!=='complete')result.awaitingResults++;}
+    }
+    return result;
+  }
   function freshness() {
-    if(!data)return error?'Event update check failed; showing cached history.':'Checking for event updates…';
     const today=app.clock.currentEventDate();
-    const pending=data.sourceLatest<today;
-    const catching=needsHistorySync();
-    return (pending?'Today’s source events are not published yet. ':catching?'Downloading the latest event history. ':'Event history is current. ')+
-      'Last GitHub check: '+new Date(data.updatedAt).toLocaleString()+'. '+
-      (error?'Latest check failed; retrying automatically. ':'')+
-      'New events display immediately when available; accuracy waits for settled results.';
+    const remote=app.store.getState().remote;
+    const live=remote?.source===app.config.WASMEGG_EVENTS_URL;
+    const current=remote?.latestDate>=today && remote?.checkedEventDate===today && remote.currentDayComplete;
+    const message=current ? (live?'Showing today’s live source events; the shared archive is catching up. ':'Today’s event history is current. ')
+      : remote?.latestDate>=today?'Some of today’s events are still pending. ':'Waiting for today’s event history. ';
+    return message+(data?.updatedAt?'Last shared source check: '+new Date(data.updatedAt).toLocaleString()+'. ':'Shared source check unavailable. ')+
+      (remote?.sourceCheckedAt?'Last direct source check: '+new Date(remote.sourceCheckedAt).toLocaleString()+'. ':'')+
+      (error || remote?.sourceError?'A recent check failed; cached events are retained. ':'')+
+      (remote?.autoSync===false?'Automatic history loading is off. ':'')+
+      'Accuracy uses only saved shared forecasts and settled results.';
   }
   function status() {
     if (!data) return error ? 'Shared results unavailable. Retrying automatically.' : 'Loading shared results…';
@@ -53,7 +83,11 @@
     const result = data.outcomes?.[today];
     const p = data.predictions?.[today];
     const message = !p ? 'No saved public forecast for today; today is unscored.' : p.status !== 'eligible' ? 'Today’s forecast had incomplete input history and is excluded from the score.' : result?.status !== 'complete' ? 'Awaiting settled results for today.' : 'Today’s results are scored.';
-    return `${message} Last shared update: ${new Date(data.updatedAt).toLocaleString()}.${stale || error ? ' Shared updates are delayed; showing the last available data.' : ''}`;
+    const next=app.utils.addDays(today,1),nextPrediction=data.predictions?.[next];
+    const until=app.utils.eventInstantForDate(next)-app.clock.now();
+    const capture=nextPrediction?.status==='eligible'?' Tomorrow’s public forecast is saved.':
+      until>15*60000?' Tomorrow’s forecast is awaiting a complete source check.':' Tomorrow’s forecast capture deadline was missed; it will stay unscored.';
+    return `${message}${capture} Last shared update: ${new Date(data.updatedAt).toLocaleString()}.${stale || error ? ' Shared updates are delayed; showing the last available data.' : ''}`;
   }
-  app.shared = {refresh,prediction,summary,status,historyExpectation,needsHistorySync,freshness, updatedAt: () => data?.updatedAt || null};
+  app.shared = {refresh,prediction,summary,coverage,status,historyExpectation,needsHistorySync,needsSourceCheck,freshness, updatedAt: () => data?.updatedAt || null};
 })(typeof window !== 'undefined' ? window : globalThis);

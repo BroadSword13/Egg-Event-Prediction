@@ -22,9 +22,9 @@ function timestamp(dateString) {
   return Date.parse(`${dateString}T12:00:00Z`) / 1000;
 }
 
-test('release is v0.7.1 and matches VERSION', () => {
-  assert.equal(config.APP_VERSION, '0.7.1');
-  assert.equal(require('node:fs').readFileSync(path.join(root, 'VERSION'), 'utf8').trim(), '0.7.1');
+test('release is v0.7.2 and matches VERSION', () => {
+  assert.equal(config.APP_VERSION, '0.7.2');
+  assert.equal(require('node:fs').readFileSync(path.join(root, 'VERSION'), 'utf8').trim(), '0.7.2');
 });
 
 test('date helpers preserve calendar-day arithmetic', () => {

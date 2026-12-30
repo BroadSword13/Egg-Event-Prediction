@@ -5,6 +5,7 @@
     MODEL_ORDER,
     DEFAULT_REMOTE,
     SHARED_EVENTS_URL,
+    WASMEGG_EVENTS_URL,
     REMOTE_DATA_START,
     REMOTE_SCHEMA_VERSION
   } = root.EggEventLab.config;
@@ -87,29 +88,75 @@
     };
   }
 
+  function hasExpectedEvents(rows, normalized, date) {
+    const config = root.EggEventLab.config;
+    const records = rows.filter(r => unixToIsoUTC(r.startTimestamp) === date);
+    if (isAnniversaryDate(date)) return records.length > 0;
+    const weekday = new Date(date+'T12:00:00Z').getUTCDay();
+    const fixed = {0:['crafting-sale','epic-research-sale'],1:['earnings-boost'],5:['research-sale'],6:['prestige-boost']}[weekday];
+    const ids = normalized.confirmedDays[date] || [];
+    const regular = fixed ? records.some(r => !r.ultra && fixed.includes(r.type))
+      : ids.some(id => config.NON_ULTRA_MIDWEEK_POOL.has(id));
+    const anchors = [...config.ULTRA_CADENCE_POOL].flatMap(id => normalized.events[id] || [])
+      .filter(d => d >= config.ULTRA_CADENCE_START && d < date && d !== '2026-10-17').sort();
+    const anchor = anchors.at(-1) || config.ULTRA_CADENCE_START;
+    const expectedUltra = date < config.ULTRA_CADENCE_START ||
+      root.EggEventLab.utils.diffDays(anchor,date) % config.ULTRA_CADENCE_INTERVAL_DAYS === 0;
+    return regular && (!expectedUltra || ids.some(id => config.ULTRA_CADENCE_POOL.has(id)));
+  }
+
   let syncing = null;
-  async function performSync({expectedLatest=null,expectedHash=null,revision=null}={}) {
+  async function performSync({expectedLatest=null,expectedHash=null,revision=null,allowFallback=false,checkSource=false}={}) {
     const state = store.getState();
+    const now = () => (root.EggEventLab.clock?.now?.() || new Date()).toISOString();
+    const today = root.EggEventLab.clock?.currentEventDate?.() || isoDate(new Date());
     try {
-      let normalized,rows,historyHash=null,lastError;
-      for(let attempt=0;attempt<3;attempt++) {
+      async function readFeed(url, shared) {
+        const response = await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000),mode:'cors'});
+        if(!response.ok)throw new Error('HTTP '+response.status);
+        const rows=await response.json(), normalized=normalizeWasmeggData(rows,today);
+        if(!rows.length || (state.remote?.sourceCount && rows.length < state.remote.sourceCount*0.9))
+          throw new Error('Incomplete history received; keeping the cached data.');
+        if(state.remote?.latestDate && normalized.latestDate<state.remote.latestDate)
+          throw new Error('Older history received; keeping the newer cached data.');
+        let historyHash=null;
+        if(root.crypto?.subtle) {
+          const bytes=new TextEncoder().encode(JSON.stringify(rows));
+          historyHash=Array.from(new Uint8Array(await root.crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+        }
+        if(shared && expectedLatest && normalized.latestDate<expectedLatest)
+          throw new Error('Published history is still catching up; retrying automatically.');
+        if(shared && expectedHash && historyHash && historyHash!==expectedHash)
+          throw new Error('History and results are different revisions; retrying automatically.');
+        const currentDayComplete=hasExpectedEvents(rows,normalized,today);
+        if(state.remote?.checkedEventDate===today && state.remote.currentDayComplete && !currentDayComplete)
+          throw new Error('Partial update received; keeping today’s complete history.');
+        return {rows,normalized,historyHash,currentDayComplete,source:shared?SHARED_EVENTS_URL:WASMEGG_EVENTS_URL};
+      }
+      let chosen=null,lastError;
+      const sharedBehind=allowFallback && expectedLatest && state.remote?.latestDate>expectedLatest;
+      for(let attempt=0;!sharedBehind && attempt<3;attempt++) {
         try {
-          const response = await fetch(SHARED_EVENTS_URL+'?revision='+encodeURIComponent(revision||Date.now())+'&attempt='+attempt+'&t='+Date.now(), {
-            cache:'no-store',signal:AbortSignal.timeout(15000),mode:'cors'
-          });
-          if(!response.ok)throw new Error('HTTP '+response.status);
-          rows=await response.json();normalized=normalizeWasmeggData(rows);
-          if(root.crypto?.subtle) {
-            const bytes=new TextEncoder().encode(JSON.stringify(rows));
-            historyHash=Array.from(new Uint8Array(await root.crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
-          }
-          if(expectedLatest && normalized.latestDate<expectedLatest)throw new Error('Published history is still catching up; retrying automatically.');
-          if(state.remote?.latestDate && normalized.latestDate<state.remote.latestDate)throw new Error('Older history received; keeping the newer cached data.');
-          if(expectedHash && historyHash && historyHash!==expectedHash)throw new Error('History and results are different revisions; retrying automatically.');
+          chosen=await readFeed(SHARED_EVENTS_URL+'?revision='+encodeURIComponent(revision||Date.now())+'&attempt='+attempt+'&t='+Date.now(),true);
           lastError=null;break;
         } catch(error){lastError=error;}
       }
-      if(lastError)throw lastError;
+      if(allowFallback && (checkSource || !chosen || chosen.normalized.latestDate<today || !chosen.currentDayComplete)) {
+        state.remote ||= store.clone(DEFAULT_REMOTE);
+        state.remote.sourceAttemptedAt=now();
+        try {
+          const live=await readFeed(WASMEGG_EVENTS_URL+'?t='+Date.now(),false);
+          state.remote.sourceCheckedAt=now();state.remote.sourceError=null;
+          if(!chosen || live.normalized.latestDate>chosen.normalized.latestDate ||
+            (live.normalized.latestDate===chosen.normalized.latestDate &&
+              !(chosen.currentDayComplete && !live.currentDayComplete) &&
+              (!live.historyHash || live.historyHash!==chosen.historyHash))) chosen=live;
+        } catch(error){state.remote.sourceError=error.message;if(!chosen)lastError=error;}
+      }
+      if(!chosen)throw lastError || new Error('Event history unavailable.');
+      const {normalized,historyHash,rows,currentDayComplete,source}=chosen;
+      const changed=normalized.latestDate!==state.remote?.latestDate ||
+        JSON.stringify(normalized.events)!==JSON.stringify(state.remote?.events);
       const seedAudit = auditSeedAgainstRemote(normalized.events);
       if (!seedAudit.ok && typeof console !== 'undefined') {
         console.warn('Bundled fallback seed differs from Wasmegg:', seedAudit.seedOnly);
@@ -117,10 +164,10 @@
       state.remote = {
         ...state.remote,
         ...normalized,
-        syncedAt: new Date().toISOString(),
+        syncedAt: now(),
         historyHash, sourceRevision: revision,
         lastError: null,
-        source: SHARED_EVENTS_URL,
+        source, sourceCount: rows.length, checkedEventDate: today, currentDayComplete,
         rangeStart: REMOTE_DATA_START,
         schemaVersion: REMOTE_SCHEMA_VERSION,
         seedAudit: {
@@ -131,7 +178,7 @@
         }
       };
       store.saveState();
-      return { ok: true, ...normalized };
+      return { ok: true, changed, ...normalized };
     } catch (error) {
       state.remote ||= store.clone(DEFAULT_REMOTE);
       state.remote.lastError = error?.message || String(error);
@@ -151,6 +198,7 @@
     mapWasmeggEvent,
     normalizeWasmeggData,
     auditSeedAgainstRemote,
+    hasExpectedEvents,
     sync
   };
 })(typeof window !== 'undefined' ? window : globalThis);

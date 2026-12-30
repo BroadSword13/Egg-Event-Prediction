@@ -55,7 +55,8 @@ test('settled corrections update outcomes and scores but never probabilities',()
   assert.equal(s.scores[90].overall.count,0);
   s=update(s,rows,new Date('2026-09-24T03:17:00Z'),predict);
   assert.equal(s.scores[90].nonUltra.score,0);
-  assert.deepEqual(s.predictions,before);
+  for(const [date,prediction] of Object.entries(before))assert.deepEqual(s.predictions[date],prediction);
+  assert.equal(s.predictions['2026-09-24'].status,'eligible','the wider window can save tomorrow without changing earlier snapshots');
 });
 test('failed or regressed source does not mutate the archive',()=>{
   const s=empty();

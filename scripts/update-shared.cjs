@@ -50,9 +50,11 @@ function update(previous, rows, now, predict, finishedAt = () => now) {
       reason: complete ? 'Stable source; expected tiers present' : !records.length ? 'Awaiting source data' : !regular || (expectedUltra && !ultra) ? 'Awaiting expected event tiers' : 'Waiting for source to settle', checkedAt: now.toISOString() };
   }
   const untilRelease = eventInstantForDate(target) - now;
-  // Save in the last twelve hours, never in the final fifteen minutes or after release.
-  if (untilRelease <= 12*HOUR && untilRelease > HOUR/4 && target.slice(5) !== '07-14') {
-    const historyComplete = Array.from({length:7},(_,i)=>addDays(today,-i)).every(d=>d.slice(5)==='07-14' || state.outcomes[d]?.status === 'complete');
+  // Capture as soon as the full input history has settled. Do not lose an
+  // otherwise valid forecast just because no job runs in the final 12 hours.
+  // The target is always tomorrow; never capture in the final 15 minutes.
+  if (untilRelease > HOUR/4 && target.slice(5) !== '07-14' && target !== '2026-10-17') {
+    const historyComplete = Array.from({length:7},(_,i)=>addDays(today,-i)).every(d=>d.slice(5)==='07-14' || d==='2026-10-17' || state.outcomes[d]?.status === 'complete');
     const status = historyComplete ? 'eligible' : 'incomplete-history';
     const previousPrediction = state.predictions[target];
     // Keep the first eligible snapshot. A pending snapshot may improve only before release.
@@ -61,7 +63,7 @@ function update(previous, rows, now, predict, finishedAt = () => now) {
       const ended = finishedAt();
       if (eventInstantForDate(target) - ended > HOUR/4 && eventDateForInstant(ended) === today) {
         state.predictions[target] = { reference: today, savedAt: ended.toISOString(), version: app.config.APP_VERSION,
-          commit: process.env.GITHUB_SHA || null, status, sourceLatest: normalized.latestDate, inputHash: hash(rows),
+          commit: process.env.FORECAST_COMMIT || process.env.GITHUB_SHA || null, status, sourceLatest: normalized.latestDate, inputHash: hash(rows),
           settings: structuredClone(app.config.DEFAULT_SETTINGS), probabilities };
       }
     }

@@ -1,0 +1,14 @@
+name: Capture pre-release predictions
+on:
+  schedule:
+    # Redundant attempts before both the winter and summer Pacific release.
+    # These are fallbacks; the independent scheduler is the primary safeguard.
+    - cron: '23 6,10,14,15 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  capture:
+    uses: ./.github/workflows/shared-predictions.yml
+    with:
+      reason: capture

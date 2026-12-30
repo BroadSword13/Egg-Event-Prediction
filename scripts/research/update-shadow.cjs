@@ -24,7 +24,7 @@ function update(previous,rows,official,now,finishedAt=()=>now,predictor=null){
  const observed=engine.app.wasmegg.normalizeWasmeggData(rows,today).latestDate;
  const complete=Array.from({length:7},(_,i)=>addDays(today,-i)).every(d=>engine.EXCLUDED_DATES.includes(d)||d.endsWith('07-14')||official.outcomes?.[d]?.status==='complete');
  // No retrospective predictions, even when a workflow was missed.
- if(remaining<=12*HOUR&&remaining>HOUR/4&&!engine.EXCLUDED_DATES.includes(target)&&!target.endsWith('07-14')&&state.predictions[target]?.status!=='eligible'&&fresh&&observed===official.sourceLatest){
+ if(remaining>HOUR/4&&!engine.EXCLUDED_DATES.includes(target)&&!target.endsWith('07-14')&&state.predictions[target]?.status!=='eligible'&&fresh&&observed===official.sourceLatest&&observed===today){
    const prepared=engine.prepare(rows,target);
    const predictions=predictor?predictor(target):{
      baseline:engine.predictPrepared(prepared,'baseline'),candidate:engine.predictPrepared(prepared,CANDIDATE)
@@ -36,7 +36,7 @@ function update(previous,rows,official,now,finishedAt=()=>now,predictor=null){
    if(eventDateForInstant(ended)===today&&eventInstantForDate(target)-ended>HOUR/4){
      const publicSnapshot=official.predictions?.[target];
      state.predictions[target]={reference:today,savedAt:ended.toISOString(),status:complete?'eligible':'incomplete-history',
-       inputHash,sourceLatest:observed,implementationHash:revision,commit:process.env.GITHUB_SHA||null,
+       inputHash,sourceLatest:observed,implementationHash:revision,commit:process.env.FORECAST_COMMIT||process.env.GITHUB_SHA||null,
        baseline:predictions.baseline,candidate:predictions.candidate,
        publicForecast:publicSnapshot?.status==='eligible'&&publicSnapshot.inputHash===inputHash?structuredClone(publicSnapshot.probabilities):null};
    }

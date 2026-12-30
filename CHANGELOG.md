@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.7.2 — 2026-12-30
+
+- Added a live-source fallback so new events can appear while GitHub catches up. The page now shows when each source was checked.
+- Started saving forecasts earlier and added missed-day coverage to the accuracy panel. Existing forecasts and scores are preserved.
+- Added a separate Ultra model comparison and an independent scheduler with setup instructions. The public prediction model stays the same.
+- Kept data updates from triggering Netlify builds and updated the workflow actions.
+
 ## v0.7.1 — 2026-12-29
 
 - Added an Include Ultra events switch, on by default and saved in each browser. Turn it off to see Non-Ultra forecasts, daily chances, calendar entries, history, and accuracy results.

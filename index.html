@@ -17,7 +17,7 @@
       </div>
     </div>
     <div class="header-actions">
-      <span id="appVersionBadge" class="badge neutral">v0.7.1</span>
+      <span id="appVersionBadge" class="badge neutral">v0.7.2</span>
       <span id="dataThroughBadge" class="badge neutral"></span>
       <span id="clockBadge" class="badge neutral">Clock: Pacific</span>
       <span id="wasmeggSyncBadge" class="badge neutral">History: seed data</span>
@@ -82,6 +82,7 @@
             <p class="muted small">Public scores use forecasts saved automatically on GitHub with standard settings. Browser settings and manual confirmations do not change this score.</p>
             <label>Period <select id="accuracyWindow"><option value="30">Last 30 days</option><option value="90" selected>Last 90 days</option><option value="180">Last 180 days</option></select></label>
             <p id="sharedStatus" class="muted small" aria-live="polite">Loading shared results…</p>
+            <p id="forecastCoverage" class="muted small" aria-live="polite">Checking forecast coverage…</p>
             <div id="accuracyResults" aria-live="polite"></div>
             <p class="muted small">100 is perfect; lower scores mean larger probability errors. This is a Brier-based score, not the percentage of correct picks. Fixed weekly events and correctly predicted Ultra off-days are excluded. Double Capacity is scored separately. Small samples are preliminary. Late or partial source data stays pending. Incomplete input history is excluded. Later source corrections update results.</p>
           </details>
@@ -283,12 +284,12 @@
         <div class="card-title-row sync-title-row">
           <div>
             <h2>Shared event history</h2>
-            <p class="muted small">Loads the shared GitHub history, checked about every 10 minutes from Wasmegg by the workflow (scheduled runs can be delayed), covering supported daily and Mission Capacity Boost rotations from Jan 1, 2024 forward. July 14 is excluded from the probability model. Manual overrides remain authoritative for all tracked rotations.</p>
+            <p class="muted small">Loads shared history from GitHub, with a direct Wasmegg check when updates are delayed or incomplete. Shared accuracy still uses only forecasts saved before release. History covers supported events from Jan 1, 2024 onward.</p>
             <p id="timeZoneDetails" class="muted small"></p>
           </div>
           <button id="syncWasmeggDataBtn" class="button secondary">Refresh history</button>
         </div>
-        <label class="switch-row"><span><strong>Load shared history automatically</strong><small>Loads GitHub history on startup and when shared updates arrive. Cached history is used if unavailable.</small></span><input id="autoSyncToggle" type="checkbox" checked /></label>
+        <label class="switch-row"><span><strong>Load event history automatically</strong><small>Loads shared history and checks the live source when needed. Cached history is kept if a check fails.</small></span><input id="autoSyncToggle" type="checkbox" checked /></label>
         <div id="wasmeggSyncDetails" class="sync-details muted small"></div>
       </div>
       <div class="card data-card">

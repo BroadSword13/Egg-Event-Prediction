@@ -271,7 +271,8 @@
       const error = current.remote?.lastError
         ? `<br><span class="sync-error-text">Last error: ${escapeHtml(current.remote.lastError)}</span>`
         : '';
-      details.innerHTML = `Source: shared GitHub history (checked about every 10 minutes from Wasmegg; GitHub may delay runs)<br>Imported range: <strong>${fmtDate(REMOTE_DATA_START, { month: 'short', day: 'numeric', year: 'numeric' })} → ${through}</strong><br>Daily rotations: Hab Sale · Vehicle Sale · Generous Drones · Boost Time+ · Generous Gifts · Shell Sale · Mission Fuel Boost<br>Egg Day exclusion: <strong>July 14 ignored by the probability model</strong><br>Last history download: <strong>${synced}</strong>${error}`;
+      const source=current.remote?.source===root.EggEventLab.config.WASMEGG_EVENTS_URL?'Live Wasmegg source while the shared archive catches up':'Shared GitHub history';
+      details.innerHTML = `Source: ${source}<br>Imported range: <strong>${fmtDate(REMOTE_DATA_START, { month: 'short', day: 'numeric', year: 'numeric' })} → ${through}</strong><br>Daily rotations: Hab Sale · Vehicle Sale · Generous Drones · Boost Time+ · Generous Gifts · Shell Sale · Mission Fuel Boost<br>Egg Day exclusion: <strong>July 14 ignored by the probability model</strong><br>Last history download: <strong>${synced}</strong>${error}`;
     }
     renderClockStatus();
   }
@@ -282,20 +283,23 @@
     renderClockStatus();
     observedEventDate = clock.currentEventDate();
     const referenceAdvanced = advanceForecastToCurrentEventDay();
-    const result = await wasmegg.sync(root.EggEventLab.shared?.historyExpectation?.() || {});
+    const result = await wasmegg.sync({...root.EggEventLab.shared?.historyExpectation?.(),allowFallback:true,
+      checkSource:root.EggEventLab.shared?.needsSourceCheck?.()});
 
     if (result.ok) {
-      model.invalidateNextHitCache();
-      invalidateDataRows();
-      renderAll();
+      if(result.changed || referenceAdvanced) {
+        model.invalidateNextHitCache();
+        invalidateDataRows();
+        renderAll();
+      }
       renderWasmeggSyncStatus();
-      if (!silent) toast(`Shared history loaded through ${fmtEventDate(state().remote.latestDate, { month: 'short', day: 'numeric' })}`);
+      if (!silent) toast(`Event history checked through ${fmtEventDate(state().remote.latestDate, { month: 'short', day: 'numeric' })}`);
       return true;
     }
 
     if (referenceAdvanced) renderAll();
     renderWasmeggSyncStatus();
-    if (!silent) toast('Shared history unavailable; using cached/seed data');
+    if (!silent) toast('History check failed; using cached/seed data');
     return false;
   }
 
@@ -731,6 +735,11 @@
     if (!box) return;
     const days = Number(document.getElementById('accuracyWindow')?.value || 90);
     const summary = root.EggEventLab.shared.summary(days);
+    const coverage = root.EggEventLab.shared.coverage(days);
+    const coverageBox = document.getElementById('forecastCoverage');
+    if(coverageBox)coverageBox.textContent=coverage.expected
+      ? `Daily forecast coverage: ${coverage.eligible}/${coverage.expected} eligible days through ${fmtEventDate(coverage.through,{month:'short',day:'numeric'})}. ${coverage.missing} missing · ${coverage.incomplete} incomplete · ${coverage.awaitingResults} awaiting results. Missing or incomplete forecasts are excluded from accuracy.`
+      : 'Forecast coverage will appear after the first archived day.';
     document.getElementById('sharedStatus').textContent = root.EggEventLab.shared.status();
     const displayed = includesUltra() ? summary.overall : summary.nonUltra;
     document.getElementById('accuracySummary').textContent = `Prediction accuracy · ${includesUltra() ? '' : 'Non-Ultra · '}${displayed.count ? displayed.score.toFixed(1) + '/100' : 'Awaiting results'}`;
@@ -1304,7 +1313,7 @@
         refreshing=true;lastPoll=+now;
         try {
           await root.EggEventLab.shared.refresh();
-          if(root.EggEventLab.shared.needsHistorySync() && state().remote?.autoSync!==false)
+          if((root.EggEventLab.shared.needsHistorySync() || root.EggEventLab.shared.needsSourceCheck()) && state().remote?.autoSync!==false)
             await syncWasmegg({silent:true});
           renderAccuracy();renderTodayEvents();renderWasmeggSyncStatus();
         } finally {refreshing=false;}

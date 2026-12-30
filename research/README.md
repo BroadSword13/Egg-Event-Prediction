@@ -9,7 +9,7 @@ This add-on starts an observational comparison. It does not release v0.7 or chan
 3. Commit and push the patch. In GitHub Actions, run **Update shared predictions** once to check the new step.
 4. Look for **Archive background model comparison**. Outside the pre-release window, it will say it is waiting for the first snapshot. This is expected.
 
-The scheduled workflow will save both forecasts during the last twelve hours before release, excluding the final 15 minutes. Nothing needs to stay open. A manual daytime run does not manufacture an earlier forecast.
+As of v0.7.2, the workflow can save both forecasts once the input history is ready, excluding the final 15 minutes before release. Nothing needs to stay open. A manual daytime run does not manufacture an earlier forecast.
 
 After the first eligible snapshot, `data/shared/shadow.json` records the first forecast date, a review date 28 days later, both frozen forecasts, and paired scores. Review after four weeks, extending the collection period if runs or settled outcomes are missing. No candidate is automatically promoted. If the first snapshot is October 27, the review date is November 24.
 
