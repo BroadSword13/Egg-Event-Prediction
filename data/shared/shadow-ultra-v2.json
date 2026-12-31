@@ -69,47 +69,110 @@
         "capacity_purple": 0,
         "capacity_pink": 0
       }
+    },
+    "2027-01-01": {
+      "reference": "2026-12-31",
+      "savedAt": "2026-12-31T21:27:11.793Z",
+      "status": "eligible",
+      "inputHash": "8c8dee66e69328a36fd3b9e88959869c0c91bf6568c9cdba447a8d60a4de3163",
+      "sourceLatest": "2026-12-31",
+      "implementationHash": "2d670f22612fa6045c96698ad4e38fd8e3590bcb1d22863a44aef0b0d032f0c3",
+      "commit": "824f8f62cdfb9220cd46bd0f91144e3261a3927a",
+      "baseline": {
+        "housing_blue": 0,
+        "housing_pink": 0,
+        "shipping_blue": 0,
+        "shipping_pink": 0,
+        "drone_green": 0,
+        "drone_pink": 0,
+        "blocker_boost_duration": 0,
+        "blocker_gifts": 0,
+        "blocker_shells": 0,
+        "blocker_fueling": 0,
+        "blocker_ultra_boost_duration": 0,
+        "blocker_ultra_gifts": 0,
+        "blocker_ultra_shells": 0,
+        "blocker_ultra_fueling": 0,
+        "capacity_purple": 0,
+        "capacity_pink": 0
+      },
+      "candidate": {
+        "housing_blue": 0,
+        "housing_pink": 0,
+        "shipping_blue": 0,
+        "shipping_pink": 0,
+        "drone_green": 0,
+        "drone_pink": 0,
+        "blocker_boost_duration": 0,
+        "blocker_gifts": 0,
+        "blocker_shells": 0,
+        "blocker_fueling": 0,
+        "blocker_ultra_boost_duration": 0,
+        "blocker_ultra_gifts": 0,
+        "blocker_ultra_shells": 0,
+        "blocker_ultra_fueling": 0,
+        "capacity_purple": 0,
+        "capacity_pink": 0
+      },
+      "publicForecast": {
+        "housing_blue": 0,
+        "housing_pink": 0,
+        "shipping_blue": 0,
+        "shipping_pink": 0,
+        "drone_green": 0,
+        "drone_pink": 0,
+        "blocker_boost_duration": 0,
+        "blocker_gifts": 0,
+        "blocker_shells": 0,
+        "blocker_fueling": 0,
+        "blocker_ultra_boost_duration": 0,
+        "blocker_ultra_gifts": 0,
+        "blocker_ultra_shells": 0,
+        "blocker_ultra_fueling": 0,
+        "capacity_purple": 0,
+        "capacity_pink": 0
+      }
     }
   },
   "description": "Current 50/50 blend versus 25% frequency for Ultra; Non-Ultra stays at 50%. Research only.",
-  "updatedAt": "2026-12-31T19:42:30.477Z",
+  "updatedAt": "2026-12-31T21:27:11.740Z",
   "scores": {
     "baseline": {
       "overall": {
-        "count": 0,
-        "score": null,
+        "count": 2,
+        "score": 56.345768094616524,
         "top": 0,
-        "top3": 0
+        "top3": 1
       },
       "nonUltra": {
-        "count": 0,
-        "score": null,
+        "count": 1,
+        "score": 68.51351233732328,
         "top": 0,
-        "top3": 0
+        "top3": 1
       },
       "ultra": {
-        "count": 0,
-        "score": null,
+        "count": 1,
+        "score": 44.178023851909764,
         "top": 0,
         "top3": 0
       }
     },
     "candidate": {
       "overall": {
-        "count": 0,
-        "score": null,
+        "count": 2,
+        "score": 53.67812959698026,
         "top": 0,
-        "top3": 0
+        "top3": 1
       },
       "nonUltra": {
-        "count": 0,
-        "score": null,
+        "count": 1,
+        "score": 68.69697117651728,
         "top": 0,
-        "top3": 0
+        "top3": 1
       },
       "ultra": {
-        "count": 0,
-        "score": null,
+        "count": 1,
+        "score": 38.65928801744324,
         "top": 0,
         "top3": 0
       }
@@ -122,6 +185,8 @@
     "minimumUltraOutcomes": 30,
     "minimumNonUltraOutcomes": 20
   },
-  "scoredDates": [],
+  "scoredDates": [
+    "2026-12-31"
+  ],
   "status": "Collecting paired forecasts: at least 28 days, 30 Ultra and 20 Non-Ultra outcomes"
 }
