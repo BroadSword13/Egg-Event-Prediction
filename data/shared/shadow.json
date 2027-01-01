@@ -3609,9 +3609,55 @@
         "capacity_purple": 0,
         "capacity_pink": 0
       }
+    },
+    "2027-01-02": {
+      "reference": "2027-01-01",
+      "savedAt": "2027-01-01T21:44:00.778Z",
+      "status": "incomplete-history",
+      "inputHash": "e49efc99480d459c1ca8655d4f1ae87608d678e87bccba78cbb4efafd845a13a",
+      "sourceLatest": "2027-01-01",
+      "implementationHash": "5e6ccb6e013267f9130d3c76aab489ade93239ed5b19f4a8a112955b8c9e83f4",
+      "commit": "e423554be2855092dafbc15b9668a25e222b99ec",
+      "baseline": {
+        "housing_blue": 0,
+        "housing_pink": 0.11595697646521312,
+        "shipping_blue": 0,
+        "shipping_pink": 0.09068055399922774,
+        "drone_green": 0,
+        "drone_pink": 0.2663803237878643,
+        "blocker_boost_duration": 0,
+        "blocker_gifts": 0,
+        "blocker_shells": 0,
+        "blocker_fueling": 0,
+        "blocker_ultra_boost_duration": 0.12992315536522966,
+        "blocker_ultra_gifts": 0.3672157609957551,
+        "blocker_ultra_shells": 0.003583604490884057,
+        "blocker_ultra_fueling": 0.026259624895826013,
+        "capacity_purple": 0,
+        "capacity_pink": 0
+      },
+      "candidate": {
+        "housing_blue": 0,
+        "housing_pink": 0.1632416461273434,
+        "shipping_blue": 0,
+        "shipping_pink": 0.1611297506838244,
+        "drone_green": 0,
+        "drone_pink": 0.22266384610445847,
+        "blocker_boost_duration": 0,
+        "blocker_gifts": 0,
+        "blocker_shells": 0,
+        "blocker_fueling": 0,
+        "blocker_ultra_boost_duration": 0.12811947241945693,
+        "blocker_ultra_gifts": 0.24676577523471965,
+        "blocker_ultra_shells": 0.03863390750859992,
+        "blocker_ultra_fueling": 0.03944560192159721,
+        "capacity_purple": 0,
+        "capacity_pink": 0
+      },
+      "publicForecast": null
     }
   },
-  "updatedAt": "2027-01-01T16:47:03.157Z",
+  "updatedAt": "2027-01-01T21:44:00.739Z",
   "scores": {
     "baseline": {
       "overall": {
