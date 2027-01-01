@@ -3612,12 +3612,12 @@
     },
     "2027-01-02": {
       "reference": "2027-01-01",
-      "savedAt": "2027-01-01T21:44:00.778Z",
+      "savedAt": "2027-01-01T22:28:41.173Z",
       "status": "incomplete-history",
       "inputHash": "e49efc99480d459c1ca8655d4f1ae87608d678e87bccba78cbb4efafd845a13a",
       "sourceLatest": "2027-01-01",
       "implementationHash": "5e6ccb6e013267f9130d3c76aab489ade93239ed5b19f4a8a112955b8c9e83f4",
-      "commit": "e423554be2855092dafbc15b9668a25e222b99ec",
+      "commit": "992967a74f78901a8fe622063fcba5e3cb0d2aa2",
       "baseline": {
         "housing_blue": 0,
         "housing_pink": 0.11595697646521312,
@@ -3657,7 +3657,7 @@
       "publicForecast": null
     }
   },
-  "updatedAt": "2027-01-01T21:44:00.739Z",
+  "updatedAt": "2027-01-01T22:28:41.115Z",
   "scores": {
     "baseline": {
       "overall": {
