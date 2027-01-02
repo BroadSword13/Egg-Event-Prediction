@@ -132,10 +132,73 @@
         "capacity_purple": 0,
         "capacity_pink": 0
       }
+    },
+    "2027-01-02": {
+      "reference": "2027-01-01",
+      "savedAt": "2027-01-02T02:54:45.088Z",
+      "status": "eligible",
+      "inputHash": "e49efc99480d459c1ca8655d4f1ae87608d678e87bccba78cbb4efafd845a13a",
+      "sourceLatest": "2027-01-01",
+      "implementationHash": "2d670f22612fa6045c96698ad4e38fd8e3590bcb1d22863a44aef0b0d032f0c3",
+      "commit": "27ee787e18340396c4c6ebbf7d9721d973ffab14",
+      "baseline": {
+        "housing_blue": 0,
+        "housing_pink": 0.1632416461273434,
+        "shipping_blue": 0,
+        "shipping_pink": 0.1611297506838244,
+        "drone_green": 0,
+        "drone_pink": 0.22266384610445847,
+        "blocker_boost_duration": 0,
+        "blocker_gifts": 0,
+        "blocker_shells": 0,
+        "blocker_fueling": 0,
+        "blocker_ultra_boost_duration": 0.12811947241945693,
+        "blocker_ultra_gifts": 0.24676577523471965,
+        "blocker_ultra_shells": 0.03863390750859992,
+        "blocker_ultra_fueling": 0.03944560192159721,
+        "capacity_purple": 0,
+        "capacity_pink": 0
+      },
+      "candidate": {
+        "housing_blue": 0,
+        "housing_pink": 0.13959931129627828,
+        "shipping_blue": 0,
+        "shipping_pink": 0.12590515234152608,
+        "drone_green": 0,
+        "drone_pink": 0.2445220849461614,
+        "blocker_boost_duration": 0,
+        "blocker_gifts": 0,
+        "blocker_shells": 0,
+        "blocker_fueling": 0,
+        "blocker_ultra_boost_duration": 0.1290213138923433,
+        "blocker_ultra_gifts": 0.3069907681152374,
+        "blocker_ultra_shells": 0.021108755999741994,
+        "blocker_ultra_fueling": 0.03285261340871162,
+        "capacity_purple": 0,
+        "capacity_pink": 0
+      },
+      "publicForecast": {
+        "housing_blue": 0,
+        "housing_pink": 0.15366666666666667,
+        "shipping_blue": 0,
+        "shipping_pink": 0.16566666666666666,
+        "drone_green": 0,
+        "drone_pink": 0.23833333333333334,
+        "blocker_boost_duration": 0,
+        "blocker_gifts": 0,
+        "blocker_shells": 0,
+        "blocker_fueling": 0,
+        "blocker_ultra_boost_duration": 0.124,
+        "blocker_ultra_gifts": 0.237,
+        "blocker_ultra_shells": 0.041,
+        "blocker_ultra_fueling": 0.04033333333333333,
+        "capacity_purple": 0,
+        "capacity_pink": 0
+      }
     }
   },
   "description": "Current 50/50 blend versus 25% frequency for Ultra; Non-Ultra stays at 50%. Research only.",
-  "updatedAt": "2027-01-01T22:28:41.239Z",
+  "updatedAt": "2027-01-02T02:54:45.015Z",
   "scores": {
     "baseline": {
       "overall": {
@@ -186,7 +249,8 @@
     "minimumNonUltraOutcomes": 20
   },
   "scoredDates": [
-    "2026-12-31"
+    "2026-12-31",
+    "2027-01-01"
   ],
   "status": "Collecting paired forecasts: at least 28 days, 30 Ultra and 20 Non-Ultra outcomes"
 }
